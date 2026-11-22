@@ -47,6 +47,10 @@
     </div>
 </div>
 {/block}
+{block name="plugins"}
+{include file="common/datatables" /}
+{include file="common/flatpickr" /}
+{/block}
 {block name="foot"}
 
 <script src="/static/js/admin_usersList_datatables.js?v={:app_version()}"></script>

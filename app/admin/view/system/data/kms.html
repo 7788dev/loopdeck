@@ -92,6 +92,10 @@
     </form>
 </template>
 {/block}
+{block name="plugins"}
+{include file="common/datatables" /}
+{include file="common/clipboard" /}
+{/block}
 {block name="foot"}
 
 <script src="/static/js/admin_kmsList_datatables.js?v={:app_version()}"></script>

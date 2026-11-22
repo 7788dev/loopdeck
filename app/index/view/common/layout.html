@@ -1,7 +1,11 @@
 {if condition="$Think.const.PJAX"}
 {block name="main"}{/block}
+<div hidden data-loopdeck-page-scripts>
+{block name="plugins"}{/block}
 {block name="foot"}{/block}
+</div>
 <script>
+    x.mountPageScripts();
     document.title = {:json_encode((string)config("web.webname") . " - " . (string)config("web.title"), 15)};
 </script>
 {else /}
@@ -22,10 +26,7 @@
     <link href="/static/ruoyi/css/style.min.css" rel="stylesheet">
     <link href="/static/ruoyi/css/skins.css" rel="stylesheet">
     <link href="/static/ruoyi/css/ry-ui.css" rel="stylesheet">
-    <link href="/static/js/plugins/datatables-bs3/css/dataTables.bootstrap.min.css" rel="stylesheet">
-    <link href="/static/js/plugins/datatables-responsive-bs3/css/responsive.bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/nprogress.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/static/js/plugins/flatpickr/flatpickr.min.css">
     <link href="/static/ruoyi/css/ruoyi-loopdeck.css?v={:app_version()}" rel="stylesheet">
 </head>
 <body class="fixed-sidebar full-height-layout gray-bg skin-blue theme-dark" style="overflow: hidden">
@@ -54,19 +55,15 @@
 <script src="/static/ruoyi/js/jquery.min.js"></script>
 <script src="/static/ruoyi/js/bootstrap.min.js"></script>
 <script src="/static/js/jquery.pjax.js"></script>
-<script src="/static/js/plugins/datatables/jquery.dataTables.min.js"></script>
-<script src="/static/js/plugins/datatables-bs3/js/dataTables.bootstrap.min.js"></script>
-<script src="/static/js/plugins/datatables-responsive/js/dataTables.responsive.min.js"></script>
-<script src="/static/js/plugins/datatables-responsive-bs3/js/responsive.bootstrap.min.js"></script>
-<script src="/static/js/plugins/bootstrap-notify/bootstrap-notify.min.js"></script>
-<script src="/static/js/plugins/flatpickr/flatpickr.min.js"></script>
 <script src="/static/js/nprogress.min.js"></script>
-<script src="/static/js/jquery.slimscroll.min.js"></script>
-<script src="/static/js/clipboard.min.js"></script>
 
 <script src="/static/js/layer.js"></script>
 <script src="/static/js/app.min.js?v={:app_version()}"></script>
+<div hidden data-loopdeck-page-scripts>
+{block name="plugins"}{/block}
 {block name="foot"}{/block}
+</div>
+<script>x.mountPageScripts();</script>
 </body>
 </html>
 {/if}

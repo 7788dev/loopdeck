@@ -225,6 +225,9 @@ body .layui-layer-page { border-radius: 6px; }
 body .layui-layer-title { background: #fff; border-bottom: 1px solid #ebeef5; font-size: 14px; font-weight: 600; color: #303133; }
 body .layui-layer-page .layui-layer-content { padding: 18px 20px; }
 body .layui-layer-btn .layui-layer-btn1 { background: #fff; border-color: #dcdfe6; color: #606266; }
+body .ld-task-config { display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+body .ld-task-config > .layui-layer-title, body .ld-task-config > .layui-layer-btn { flex-shrink: 0; }
+body .ld-task-config > .layui-layer-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .ld-dashboard-heading { display: flex; align-items: baseline; gap: 16px; }
 .ld-dashboard-heading h1 { margin: 0; font-size: 22px; font-weight: 600; }
 .ld-dashboard-heading p { margin: 0; }

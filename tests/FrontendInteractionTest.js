@@ -10,6 +10,8 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 require('./QrUploadAndVerificationTest.js');
 require('./AgentRouterProxyInteractionTest.js');
 
+require('./AccountPageLifecycleTest.js');
+
 // Exercise the AgentRouter account script: proxy switch, secret-field submission and PJAX rebinding.
 for (const platform of ['agentrouter']) {
     const namespace = 'ldAgentrouter';
@@ -124,7 +126,7 @@ function environment() {
     $.fn.dataTable = {ext: {classes: {}}, defaults: {}};
     const context = vm.createContext({$, jQuery: $, document: {},
         ClipboardJS: function () {this.on = () => {};},
-        window: {innerWidth: 375, location: {href: ''}}, setTimeout() {},
+        window: {innerWidth: 375, innerHeight: 812, location: {href: ''}}, setTimeout() {},
         layer: {open(options) {state.dialog = options;}, close() {state.closed = true;}, load() {return 2;}, msg() {}, closeAll() {}},
         x: {getval: selector => state.closed && selector === '#timing' ? '' : state.values[selector],
             escapeHtml: value => String(value == null ? '' : value).replace(/[&<>"']/g,
@@ -220,6 +222,19 @@ for (const [platform, functions] of Object.entries({netease: ['musicianTask', 'e
     }
 }
 {
+    const {state, context} = environment();
+    vm.runInContext(scripts('app/index/view/console/netease/info.html'), context);
+    for (const height of [667, 844]) {
+        context.window.innerWidth = 390;
+        context.window.innerHeight = height;
+        context.dakaTask('daka_new', '每日300首', '{}');
+        assert.equal(state.dialog.type, 1, 'A long task form must use a scrollable page layer');
+        assert.equal(state.dialog.area[0], '358px', 'Task form must use the available phone width');
+        assert.ok(parseInt(state.dialog.area[1], 10) <= height - 32,
+            'The task dialog and its action buttons exceed the viewport');
+    }
+}
+{
     const {context} = environment();
     vm.runInContext(scripts('app/index/view/console/bilibili/info.html'), context);
     assert.equal(typeof context.globalRoom, 'undefined', 'The retired live-room dialog is still callable');
@@ -230,11 +245,14 @@ for (const [platform, functions] of Object.entries({netease: ['musicianTask', 'e
     const {context} = environment();
     vm.runInContext(read('public/static/js/app.min.js'), context);
     let callbacks;
-    context.x.ajax = (url, data, success, fail) => {callbacks = {success, fail};};
+    let requests = 0;
+    context.x.ajax = (url, data, success, fail) => {requests++; callbacks = {success, fail};};
     context.x.notify = () => {};
     const input = {checked: true, disabled: false};
     context.x.taskSwitch('/set', 'sign', '42', input);
     assert.equal(input.disabled, true);
+    context.x.taskSwitch('/set', 'sign', '42', input);
+    assert.equal(requests, 1, 'A pending task switch must not submit again');
     callbacks.success({code: 0, message: 'VIP required'});
     assert.equal(input.checked, false, 'Rejected switch must restore its previous state');
     assert.equal(input.disabled, false);

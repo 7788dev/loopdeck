@@ -198,6 +198,12 @@
     </div>
 </div>
 {/block}
+{block name="plugins"}
+<div hidden data-loopdeck-page-assets>
+    <script src="/static/js/jquery.slimscroll.min.js" data-loopdeck-asset></script>
+    <script>x.rememberPageAssets();</script>
+</div>
+{/block}
 {block name="foot"}
 <script>
     $(function () {

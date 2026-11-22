@@ -233,6 +233,10 @@
     </div>
 </div>
 {/block}
+{block name="plugins"}
+{include file="common/datatables" /}
+{include file="common/flatpickr" /}
+{/block}
 {block name="foot"}
 <script src="/static/js/task_logs_datatables.js?v={:app_version()}"></script>
 <script>
@@ -332,12 +336,15 @@
     function dakaTask(execute_name, name, config)
     {
         layer.open({
+            type: 1,
+            skin: 'ld-task-config',
             title: x.escapeHtml(name) + "配置",
             btn: ['保存', '取消'],
             btnAlign: 'c',
             closeBtn: 0,
             shadeClose: true,
-            area: ['32%'],
+            resize: false,
+            area: [Math.min(600, window.innerWidth - 32) + 'px', Math.min(720, window.innerHeight - 32) + 'px'],
             content: '<form><div class="row"><div class="col-md-12"><div class="form-floating"><select class="form-select"id="daka_music_from" name="daka_music_from"aria-label="daka_music_from"><option value="daily_recommend">首页每日推荐（默认）</option><option value="highquality">精品歌单</option><option value="personalized">首页个性推荐歌单</option></select><label class="form-label" for="daka_music_from">歌曲来源</label><div class="form-text text-muted">填写下方歌单ID后以歌单为准，此项仅作为补充</div></div></div></div><div class="row"><div class="col-md-12"><div class="form-floating"><input type="text" class="form-control" id="daka_playlist_ids" name="daka_playlist_ids" placeholder="歌单ID"><label class="form-label" for="daka_playlist_ids">自定义歌单ID</label><div class="form-text text-muted">推荐填写一个曲目数超过300首的歌单，多个用英文逗号分隔，留空使用推荐歌单和官方榜单兜底</div></div></div></div><div class="row"><div class="col-md-12"><div class="form-floating"><input type="number"min="1"max="300"class="form-control" id="daka_limit" name="daka_limit" placeholder="每日目标首数"><label class="form-label" for="daka_limit">每日目标首数</label><div class="form-text text-muted">1-300，留空按 300 首执行</div></div></div></div><div class="row"><div class="col-md-6"><div class="form-floating"><input type="number"min="1"max="8"class="form-control" id="daka_search_rounds" name="daka_search_rounds" placeholder="搜索轮次"><label class="form-label" for="daka_search_rounds">长尾搜索轮次</label><div class="form-text text-muted">1-8，默认 4</div></div></div><div class="col-md-6"><div class="form-floating"><input type="number"min="1"max="50"class="form-control" id="daka_search_playlists_per_round" name="daka_search_playlists_per_round" placeholder="每轮歌单数"><label class="form-label" for="daka_search_playlists_per_round">每轮歌单数</label><div class="form-text text-muted">1-50，默认 12</div></div></div></div><div class="row"><div class="col-md-12"><div class="form-floating"><input type="number"min="0"max="10"class="form-control" id="daka_topup_batches" name="daka_topup_batches" placeholder="旧版补批参数"><label class="form-label" for="daka_topup_batches">旧版补批参数（兼容）</label><div class="form-text text-muted">仅兼容保存；补批由每日最大批次控制，累计计数延迟时会自动核验</div></div></div></div><div class="row"><div class="col-md-12"><div class="form-floating"><input type="number"min="0"max="60"class="form-control" id="daka_internal_wait_seconds" name="daka_internal_wait_seconds" placeholder="内部结算等待秒数"><label class="form-label" for="daka_internal_wait_seconds">内部结算等待（秒）</label><div class="form-text text-muted">0-60，默认 15；未入账时默认每分钟自动核验，本轮最多 30 分钟，达到目标后停止</div></div></div></div></form>',
             success: function (res, index) {
                 config = JSON.parse(config);
@@ -460,22 +467,24 @@
     }
 
     $(document)
-        .off('click.ldNeteaseInfo')
-        .on('click.ldNeteaseInfo', '[data-reexecute-task]', function () {
+        .off('.ldAccountInfo')
+        .on('pjax:beforeReplace.ldAccountInfo', function () {
+            $(document).off('.ldAccountInfo');
+        })
+        .on('click.ldAccountInfo', '[data-reexecute-task]', function () {
             ajax_reexecute_task($(this).attr('data-reexecute-task'));
         })
-        .on('click.ldNeteaseInfo', '[data-set-timing]', function () {
+        .on('click.ldAccountInfo', '[data-set-timing]', function () {
             ajax_set_timing($(this).attr('data-set-timing'), $(this).attr('data-timing') || '');
         })
-        .on('click.ldNeteaseInfo', '[data-config-action]', function () {
+        .on('click.ldAccountInfo', '[data-config-action]', function () {
             updateConfig($(this).attr('data-execute-name'), $(this).attr('data-task-name'), this);
         })
-        .on('click.ldNeteaseInfo', '[data-tool-listen]', function (event) {
+        .on('click.ldAccountInfo', '[data-tool-listen]', function (event) {
             event.preventDefault();
             ajax_tool_listen($(this).attr('data-tool-listen'));
         })
-        .off('change.ldNeteaseInfo')
-        .on('change.ldNeteaseInfo', '[data-task-toggle]', function () {
+        .on('change.ldAccountInfo', '[data-task-toggle]', function () {
             ajax_set_zt($(this).attr('data-task-toggle'), $(this).attr('data-user-id'), this);
         });
 </script>

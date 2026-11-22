@@ -249,6 +249,10 @@
     </div>
 </div>
 {/block}
+{block name="plugins"}
+{include file="common/datatables" /}
+{include file="common/flatpickr" /}
+{/block}
 {block name="foot"}
 <script src="/static/js/task_logs_datatables.js?v={:app_version()}"></script>
 <script>
@@ -361,18 +365,20 @@
     }
 
     $(document)
-        .off('click.ldBilibiliInfo')
-        .on('click.ldBilibiliInfo', '[data-reexecute-task]', function () {
+        .off('.ldAccountInfo')
+        .on('pjax:beforeReplace.ldAccountInfo', function () {
+            $(document).off('.ldAccountInfo');
+        })
+        .on('click.ldAccountInfo', '[data-reexecute-task]', function () {
             ajax_reexecute_task($(this).attr('data-reexecute-task'));
         })
-        .on('click.ldBilibiliInfo', '[data-set-timing]', function () {
+        .on('click.ldAccountInfo', '[data-set-timing]', function () {
             ajax_set_timing($(this).attr('data-set-timing'), $(this).attr('data-timing') || '');
         })
-        .on('click.ldBilibiliInfo', '[data-config-action]', function () {
+        .on('click.ldAccountInfo', '[data-config-action]', function () {
             updateConfig($(this).attr('data-execute-name'), $(this).attr('data-task-name'), this);
         })
-        .off('change.ldBilibiliInfo')
-        .on('change.ldBilibiliInfo', '[data-task-toggle]', function () {
+        .on('change.ldAccountInfo', '[data-task-toggle]', function () {
             ajax_set_zt($(this).attr('data-task-toggle'), $(this).attr('data-user-id'), this);
         });
 </script>

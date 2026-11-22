@@ -60,10 +60,12 @@ foreach (['glados', 'railgun'] as $platform) {
     removalCheck(!$supportsTask->invoke($scheduler, $platform, 'sign_in'),
         'Cancelled platform remains schedulable: ' . $platform);
 }
-removalCheck($supportsTask->invoke($scheduler, 'anyrouter', 'sign_in'),
-    'Cancelling GLaDOS removed the retained AnyRouter task');
+removalCheck($supportsTask->invoke($scheduler, 'agentrouter', 'sign_in'),
+    'Cancelling GLaDOS removed the retained AgentRouter task');
+removalCheck(!$supportsTask->invoke($scheduler, 'anyrouter', 'sign_in'),
+    'Retired AnyRouter remains schedulable');
 $builtinTasks = (new ReflectionClass(app\index\model\Tasks::class))->getConstant('BUILTIN_TASKS');
-removalCheck(!isset($builtinTasks['glados']) && !isset($builtinTasks['railgun']),
+removalCheck(!isset($builtinTasks['glados']) && !isset($builtinTasks['railgun']) && !isset($builtinTasks['anyrouter']),
     'Cancelled platform remains in the built-in task catalog');
 foreach (['app/index/route/app.php', 'app/cron/route/app.php', 'app/install/install.sql',
     '.env.example', 'compose.yaml', 'docker/deploy.sh', 'docker/tune-env.sh'] as $sourcePath) {
@@ -73,6 +75,36 @@ foreach (['app/index/route/app.php', 'app/cron/route/app.php', 'app/install/inst
 }
 removalCheck(!preg_match('/^  browser:/m', (string)file_get_contents($root . '/compose.yaml')),
     'Cancelled browser service remains in Compose');
+
+// AnyRouter was removed completely: no auto-routable actions, classes, views,
+// SDK, assets, task definitions, proxy settings or installation seeds remain.
+removalCheck(!method_exists(Console::class, 'anyrouter') && !method_exists(Ajax::class, 'anyrouter'),
+    'Retired AnyRouter controller actions remain auto-routable');
+foreach ([
+    app\index\controller\Anyrouter::class,
+    anyrouter\Client::class,
+    anyrouter\WafCookie::class,
+    anyrouter\ProxyEndpoint::class,
+    app\service\AnyRouterAccountInfo::class,
+    app\service\AnyRouterProxyPool::class,
+    app\service\AnyRouterProxySettings::class,
+    app\service\AnyRouterTaskExecutor::class,
+] as $retiredAnyRouterClass) {
+    removalCheck(!class_exists($retiredAnyRouterClass),
+        'Retired AnyRouter class remains: ' . $retiredAnyRouterClass);
+}
+removalCheck(class_exists(agentrouter\ProxyEndpoint::class),
+    'Removing AnyRouter also removed the shared AgentRouter proxy endpoint helper');
+foreach (['app/index/view/console/anyrouter', 'extend/anyrouter', 'public/static/js/anyrouter.js',
+    'public/static/js/anyrouter-admin.js'] as $retiredAnyRouterPath) {
+    removalCheck(!file_exists($root . '/' . $retiredAnyRouterPath),
+        'Retired AnyRouter asset remains: ' . $retiredAnyRouterPath);
+}
+foreach (['app/index/route/app.php', 'app/cron/route/app.php', 'app/install/install.sql',
+    '.env.example', 'compose.yaml'] as $anyRouterSourcePath) {
+    removalCheck(!preg_match('/anyrouter|ANYROUTER/i', (string)file_get_contents($root . '/' . $anyRouterSourcePath)),
+        'Retired AnyRouter route, seed or configuration remains: ' . $anyRouterSourcePath);
+}
 
 foreach (['agent', 'site', 'vip', 'quota', 'money', 'unknown'] as $shop) {
     removalCheck((new Console())->shop($shop)->getCode() === 404, 'Retired shop page remains reachable');
@@ -269,13 +301,15 @@ foreach ([
         removalCheck(!preg_match('/glados|railgun/i', $html),
             'Cancelled platform reappeared in a rendered page: ' . $view);
         removalCheck(!str_contains($html, '/admin/system/set/template'), 'Template chooser navigation remains');
-        // AnyRouter documents network proxies; only navigation must exclude the retired reseller label.
+        // Account help documents upstream network proxies; only navigation must exclude the retired reseller label.
         preg_match_all('/<nav\b[^>]*>.*?<\/nav>/is', $html, $navigation);
         removalCheck($navigation[0] !== [], 'Navigation is missing from the rendered page: ' . $view);
         removalCheck(!preg_match('/分站|代理|抖音|\/console\/douyin|\/shop\/(?:agent|site)/u', implode('', $navigation[0])),
             'Retired navigation reappeared with legacy settings: ' . $view);
         removalCheck(!preg_match('/分站|抖音|\/console\/douyin|\/shop\/(?:agent|site)/u', $html),
             'Retired content or links reappeared with legacy settings: ' . $view);
+        removalCheck(!preg_match('/AnyRouter|\/console\/anyrouter|\/ajax\/anyrouter/u', $html),
+            'Retired AnyRouter content or links reappeared: ' . $view);
         // Platform help may explain upstream balances; site wallets and payment entry points remain retired.
         removalCheck(!preg_match('/购买|充值|支付配置|价格设置|(?:本站|站内|站点|钱包)余额|\/shop\/(?:vip|quota|money)|\/system\/pay/u', $html),
             'Payment UI reappeared with legacy settings: ' . $view);
@@ -320,6 +354,8 @@ fixtureTable('tasks', 'id INTEGER PRIMARY KEY, type TEXT, execute_name TEXT, nam
     icon TEXT, execute_rate INTEGER, execute_url TEXT, more INTEGER, state INTEGER, vip INTEGER, time TEXT, "order" INTEGER');
 removalCheck(app\index\model\Tasks::getTaskList('glados')->toArray() === [],
     'Querying the cancelled platform recreated its task definitions');
+removalCheck(app\index\model\Tasks::getTaskList('anyrouter')->toArray() === [],
+    'Querying the retired AnyRouter platform recreated its task definitions');
 $supportedNames = [
     'manga' => '漫画签到', 'silver2coin' => '银瓜子兑换硬币', 'watchaid' => '每日观看',
     'coinadd' => '每日投币', 'dailyexperience' => '每日经验任务', 'vipexperience' => '大会员每日经验',
@@ -341,7 +377,7 @@ foreach (app\service\BilibiliTaskExecutor::OFFLINE_TASKS as $taskName => $reason
         'describe' => $reason, 'icon' => 'fa-ban', 'state' => 1, 'vip' => 0, 'more' => 1, 'order' => 0,
     ]);
 }
-foreach (['douyin', 'iqiyi', 'tieba', 'mihoyo', 'sport', 'heybox'] as $platform) {
+foreach (['douyin', 'iqiyi', 'tieba', 'mihoyo', 'sport', 'heybox', 'anyrouter'] as $platform) {
     $retiredDefinitionIds[] = (int)Db::name('tasks')->insertGetId([
         'type' => $platform, 'execute_name' => 'sign', 'name' => '旧平台-' . $platform,
         'describe' => '旧任务记录', 'state' => 0, 'vip' => 0, 'more' => 0,

@@ -112,7 +112,7 @@ final class Honeypot
         // Only fixed application/controller names are retained. Action/path
         // arguments and unknown routes can contain credentials and are omitted.
         $parts = explode('/', trim(explode('?', substr($route, 0, 512), 2)[0], '/'), 4);
-        $controllers = ['index' => ['index', 'ajax', 'console', 'login', 'loginajax', 'netease', 'bilibili', 'anyrouter'],
+        $controllers = ['index' => ['index', 'ajax', 'console', 'login', 'loginajax', 'netease', 'bilibili'],
             'admin' => ['system', 'ajax'], 'cron' => ['task', 'notifications'], 'install' => ['index']];
         $module = isset($controllers[$parts[0] ?? '']) ? array_shift($parts) : 'index';
         $controller = strtolower(str_replace(['-', '_'], '', $parts[0] ?? ''));

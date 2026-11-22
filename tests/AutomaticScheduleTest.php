@@ -36,7 +36,7 @@ for ($day = 0; $day < 7; $day++) {
 automaticScheduleCheck(count(array_unique($offsets)) > 1, 'Bilibili jitter repeated the same offset every day');
 putenv('SCHEDULER_JITTER_SECONDS=0');
 automaticScheduleCheck(AutomaticSchedule::nextExecution('bilibili', '7', '08:30', $now->getTimestamp()) === $bilibiliBase, 'Disabled jitter was ignored');
-foreach (['anyrouter', 'agentrouter'] as $platform) {
+foreach (['agentrouter'] as $platform) {
     foreach (['08:30', '23:00'] as $timing) {
         [$hour, $minute] = array_map('intval', explode(':', $timing));
         automaticScheduleCheck(AutomaticSchedule::nextExecution($platform, '42', $timing, $now->getTimestamp())

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace app\index\controller;
 
 use agentrouter\Client;
-use anyrouter\ProxyEndpoint;
+use agentrouter\ProxyEndpoint;
 use app\index\model\Accounts;
 use app\index\model\Jobs;
 use app\index\model\TaskLogs;

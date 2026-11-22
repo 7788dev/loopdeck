@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace app\service;
 
-use anyrouter\ProxyEndpoint;
+use agentrouter\ProxyEndpoint;
 use GuzzleHttp\Client as HttpClient;
 use GuzzleHttp\ClientInterface;
 use InvalidArgumentException;

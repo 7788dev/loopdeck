@@ -14,7 +14,7 @@ use app\service\AutomaticSchedule;
 use app\service\NotificationService;
 use app\service\EpicJobRunner;
 use app\service\BilibiliTaskExecutor;
-use app\service\AnyRouterTaskExecutor;
+
 use app\service\AgentRouterTaskExecutor;
 use app\service\NeteaseSchedule;
 use app\service\SchemaMaintenance;
@@ -125,7 +125,7 @@ class Task extends Common
         $taskMap = [
             'netease' => self::NETEASE_TASKS,
             'bilibili' => BilibiliTaskExecutor::executableTasks(),
-            'anyrouter' => ['sign_in'],
+
             'agentrouter' => ['sign_in'],
             'epic' => ['weeklyGameNotify'],
         ];
@@ -374,7 +374,7 @@ class Task extends Common
                 $result = match ($type) {
                     'netease' => $this->executeNetease($taskName, $userId, $accountData, $jobConfig),
                     'bilibili' => $this->executeBilibili($taskName, $accountData, $jobConfig),
-                    'anyrouter' => $this->anyRouterExecutor()->execute($taskName, $accountData, $jobConfig),
+
                     'agentrouter' => $this->agentRouterExecutor()->execute($taskName, $accountData, $jobConfig),
                 };
             } catch (Throwable $exception) {
@@ -424,9 +424,7 @@ class Task extends Common
                     $result, $storedJobConfig, $userId, (string)$account['timing']
                 );
             }
-            if ($type === 'anyrouter') {
-                $updates = AnyRouterTaskExecutor::jobUpdates($result, $userId, (string)$account['timing']);
-            }
+
             if ($type === 'agentrouter') {
                 $updates = AgentRouterTaskExecutor::jobUpdates($result, $userId, (string)$account['timing']);
                 if (is_array($result['profile'] ?? null)) {
@@ -454,7 +452,7 @@ class Task extends Common
     {
         return ($type === 'netease' && in_array($task, self::NETEASE_TASKS, true))
             || ($type === 'bilibili' && BilibiliTaskExecutor::supports($task))
-            || ($type === 'anyrouter' && $task === 'sign_in')
+
             || ($type === 'agentrouter' && $task === 'sign_in')
             || ($type === 'epic' && $task === 'weeklyGameNotify');
     }
@@ -509,10 +507,6 @@ class Task extends Common
         return new BilibiliTaskExecutor();
     }
 
-    protected function anyRouterExecutor(): AnyRouterTaskExecutor
-    {
-        return new AnyRouterTaskExecutor();
-    }
 
     protected function agentRouterExecutor(): AgentRouterTaskExecutor
     {
@@ -789,7 +783,7 @@ class Task extends Common
             $provider = match ($type) {
                 'netease' => '网易云音乐',
                 'bilibili' => '哔哩哔哩',
-                'anyrouter' => 'AnyRouter',
+
                 'agentrouter' => 'AgentRouter',
                 default => $type,
             };

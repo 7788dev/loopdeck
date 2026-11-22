@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace app\service;
 
-use anyrouter\ProxyEndpoint;
+use agentrouter\ProxyEndpoint;
 use RuntimeException;
 
 /** A fixed relay lease; subscription engines have private files, loopback auth and a hard lifetime. */

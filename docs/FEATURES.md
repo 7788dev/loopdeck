@@ -31,20 +31,6 @@
 - 合伙人每日评分按 [ncmp 上游协议](https://github.com/ACAne0320/ncmp/tree/0517539fa44d226a3b9cf7d6a68683f08aaa2ba3/src/core) 使用 `interface.music.163.com` 获取任务和 WEAPI 加密提交，保留原评分星数设置，评分间隔为 15–20 秒。提交后重新读取任务进度，服务端确认完成才报告成功；临时故障或进度未确认时由调度器稍后复查，已完成作品不会重复评分。
 - 离线回归：`php tests/NeteaseCreatorTasksTest.php`。只读在线检查：`php tests/NeteaseCreatorLiveSmoke.php`，可通过进程环境变量 `NETEASE_MUSIC_U`、`NETEASE_CSRF` 提供会话。该检查仅读取任务；未提供账号时只能验证接口可达，实际执行和入账仍需有音乐人/合伙人资格的账号验证。
 
-## AnyRouter 签到
-
-- 在「VIP 功能 → AnyRouter → 添加账号」填写备注名、Cookie（含 `session`）和请求头 `new-api-user` 的数值。备注名用于区分账号，优先显示在列表和基本信息中；留空时使用站点名称或用户名。支持粘贴 Cookie 字符串或 JSON 对象；不保存账号密码。
-- 代理区域只有「平台代理」和「提供代理」。平台代理自动筛选，无需选择节点；提供代理支持 `http://主机:端口`、`socks5://主机:端口` 和用户名密码认证。普通用户须填写服务器能访问的公网地址；保存后不回显 Cookie 或代理密码，留空保留原值。
-- 账号列表、基本信息、任务开关、挂机时间弹窗和运行日志沿用网易云、哔哩哔哩的布局。Cookie 与代理在「更新账号」中修改，详情页展示真实用户名、余额、累计消耗、请求次数及账号分组；刷新仅查询，不签到。余额按站点返回的额度单位换算，读取失败显示暂不可用，不把旧余额当实时数据。
-- 保存账号仅验证登录，不触发签到。设置每日时间并启用任务后自动运行；「申请补挂」加入统一调度队列，仍遵守任务锁、VIP 权益与冷却时间。
-- 平台代理源来自 [monosans/proxy-list](https://github.com/monosans/proxy-list)，GitHub 访问受限时使用内容镜像。每次使用前显式指定代理访问 `https://anyrouter.top/api/status`，要求 HTTP 200 和有效的状态 JSON，拒绝 HTML 防护页。失败候选会被剔除，下一次从后续候选继续。
-- 协议参考 [millylee/anyrouter-check-in](https://github.com/millylee/anyrouter-check-in)：同一代理 Cookie jar 获取 `acw_tc`、`cdn_sec_tc` 与 `acw_sc__v2` 后验证 `/api/user/self`，再 POST `/api/user/sign_in`。当前 ACW v2 挑战由 PHP 解析并计算，不执行服务器下发的 JavaScript，也不依赖浏览器。未知或持续防护按失败处理。
-- 日志区分已签到、签到完成、Cookie 失效和网络故障。网络故障默认 5 分钟后重试，沿用 `SCHEDULER_MAX_RETRIES` 上限，耗尽后停用任务；HTTP 200、网页中的 success 字样均不代表签到成功。选择自有代理时失败不会自动切换出口。
-- 站长在「系统设置 → 功能插件设置 → AnyRouter 平台代理」选择内置代理池、自己的订阅链接或常规 HTTP / SOCKS5 代理。内置列表地址分别按 HTTP / SOCKS5 展示，每行一个，可以修改、更新和恢复。订阅支持 Clash 与常见节点格式，镜像复用已有的短期转发组件，认证和签到使用同一出口，结束后清理。普通用户仍选择「平台代理 / 提供代理」，平台代理采用站长选择的来源；私人订阅和认证不向普通用户显示。
-- 公共代理有时效性，自动筛选不保证每轮都有可用节点。来源变更后重新筛选，指定订阅或常规代理失败不会回退到公开池。旧 `ANYROUTER_PLATFORM_PROXY` 仅兼容后台尚未保存配置的部署，保存后以后台为准。AnyRouter 的实际领取间隔由网站决定，已签到只表示上游确认重复，不推算奖励金额。
-- ANY 和 AG 的每日计划由 `/cron/task` 统一调度，Docker 默认每分钟扫描到期任务，按北京时间与当天稳定的随机延迟执行。AG 首次计划当天生效，时间已过则立即排队，执行后按次日计划运行；ANY 首次设置通常从次日开始，当天需要运行可「申请补挂」。不开网页也会执行，前提是调度器运行、时间已保存、任务已开启且本站会员有效。后台「任务监控列表」同时说明统一任务与通知投递入口。
-- 离线验证：`php tests/AnyRouterClientTest.php`、`php tests/AnyRouterProxyPoolTest.php`、`php tests/AnyRouterProxySettingsTest.php`、`php tests/AnyRouterPlatformProxyTest.php`、`php tests/AnyRouterHttpTest.php`、`php tests/AnyRouterWorkflowTest.php`。显式只读在线检查：`php tests/AnyRouterLiveSmoke.php`；检查默认内置池，不读取账号或站长私有配置，不提交签到，不输出代理地址。
-
 ## AgentRouter 签到
 
 - 在「VIP 功能 → AgentRouter → 添加账号」填写备注名、登录用户名（或邮箱）和密码，选择「平台代理」或「自有代理」。备注名用于区分账号，优先显示在列表和基本信息中；留空时使用站点名称或用户名。密码和自有代理保存后不回显，更新时留空保留原值。[AG 注册入口](https://agentrouter.org/register?aff=7Oga)。
@@ -55,6 +41,7 @@
 - 保存账号时会登录验证并退出一次（可能提前完成当日签到）。设置每日时间并启用任务后自动运行；「申请补挂」加入统一调度队列，仍遵守任务锁、VIP 权益与冷却时间。
 - 日志区分已签到、签到完成、凭据失效和网络故障。用户名或密码错误会停用账号并提示更新凭据；网络、网站验证故障或退出登录未确认时默认 5 分钟后重试，沿用 `SCHEDULER_MAX_RETRIES` 上限，耗尽后停用任务。余额查询失败不会推翻已确认的签到结果。HTTP 200 或网页中的 success 字样均不代表签到成功。
 - 新签到成功时，日志和通知显示「本次签到获得 $25.00 额度」，金额依据 AG 官方 FAQ 当前的每日奖励规则；重复签到显示「今日已签到」，失败或退出未确认不报获得额度。签到奖励与余额分别处理，不用余额差额推算奖励，余额查询失败仍将余额标为未知。
+- AgentRouter 的每日计划由 `/cron/task` 统一调度，Docker 默认每分钟扫描到期任务，按北京时间与当天稳定的随机延迟执行。AG 首次计划当天生效，时间已过则立即排队，执行后按次日计划运行。不开网页也会执行，前提是调度器运行、时间已保存、任务已开启且本站会员有效。后台「任务监控列表」同时说明统一任务与通知投递入口。
 - 离线验证：`php tests/AgentRouterClientTest.php`、`php tests/AgentRouterWorkflowTest.php`、`php tests/AgentRouterRewardLogTest.php`、`php tests/AgentRouterSessionTest.php`、`php tests/AgentRouterHttpTest.php`、`php tests/AgentRouterPlatformProxyTest.php`、`php tests/AgentRouterProxySettingsTest.php`、`php tests/AgentRouterSubscriptionTest.php`；Linux 镜像还实际启动并清理代理进程运行 `AgentRouterRelayTest.php`。
 
 ## 网易云每日300首说明

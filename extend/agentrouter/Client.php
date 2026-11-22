@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace agentrouter;
 
-use anyrouter\ProxyEndpoint;
+
 use Closure;
 use GuzzleHttp\Client as HttpClient;
 use GuzzleHttp\ClientInterface;

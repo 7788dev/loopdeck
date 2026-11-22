@@ -9,11 +9,10 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 require('./QrUploadAndVerificationTest.js');
 require('./AgentRouterProxyInteractionTest.js');
-require('./AnyRouterProxyInteractionTest.js');
 
-// Exercise both account scripts: proxy switch, secret-field submission and PJAX rebinding.
-for (const platform of ['anyrouter', 'agentrouter']) {
-    const namespace = platform === 'anyrouter' ? 'ldAnyrouter' : 'ldAgentrouter';
+// Exercise the AgentRouter account script: proxy switch, secret-field submission and PJAX rebinding.
+for (const platform of ['agentrouter']) {
+    const namespace = 'ldAgentrouter';
     const events = new Map();
     const state = {mode: 'platform', input: {saved: '0'}, custom: {}, help: {}, requests: [], label: '验证并添加', reloads: 0};
     const input = {prop(k, v) {state.input[k] = v; return this;}, attr(k) {return k === 'data-proxy-saved' ? state.input.saved : undefined;}};
@@ -72,24 +71,24 @@ for (const platform of ['anyrouter', 'agentrouter']) {
     assert.equal(state.toggle.data.user_id, '42');
     assert.equal(toggle.disabled, true);
     state.toggle.success({code: 0, message: 'VIP required'});
-    assert.equal(toggle.checked, false, 'Rejected AnyRouter switch did not roll back');
+    assert.equal(toggle.checked, false, 'Rejected AgentRouter switch did not roll back');
     assert.equal(toggle.disabled, false);
     assert.equal(state.reloads, 0, 'Rejected switch reloaded the page');
     toggle.checked = true;
     events.get(`change.${namespace}.toggle`).call(toggle);
     state.toggle.fail();
-    assert.equal(toggle.checked, false, 'Failed AnyRouter request did not roll back');
+    assert.equal(toggle.checked, false, 'Failed AgentRouter request did not roll back');
     assert.equal(state.reloads, 0, 'Failed request reloaded the page');
     toggle.checked = true;
     events.get(`change.${namespace}.toggle`).call(toggle);
     state.toggle.success({code: 1, message: '已启用签到'});
     assert.equal(toggle.checked, true);
-    assert.equal(state.reloads, 1, 'Enabling AnyRouter did not refresh status and manual-run availability');
+    assert.equal(state.reloads, 1, 'Enabling AgentRouter did not refresh status and manual-run availability');
     toggle.checked = false;
     events.get(`change.${namespace}.toggle`).call(toggle);
     state.toggle.success({code: 1, message: '已暂停签到'});
     assert.equal(toggle.checked, false);
-    assert.equal(state.reloads, 2, 'Pausing AnyRouter did not refresh status and manual-run availability');
+    assert.equal(state.reloads, 2, 'Pausing AgentRouter did not refresh status and manual-run availability');
     button.attr = key => ({[`data-${platform}-action`]: 'timing', 'data-user-id': '42', 'data-timing': '09:00'})[key];
     events.get(`click.${namespace}`).call(button);
     assert.equal(state.dialog.area[0], '358px', 'Timing dialog exceeds mobile viewport');

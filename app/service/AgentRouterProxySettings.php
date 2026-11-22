@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace app\service;
 
 use agentrouter\Client;
-use anyrouter\ProxyEndpoint;
+use agentrouter\ProxyEndpoint;
 use InvalidArgumentException;
 use RuntimeException;
 use think\facade\Db;

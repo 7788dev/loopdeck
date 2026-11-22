@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace anyrouter;
+namespace agentrouter;
 
 use InvalidArgumentException;
 use RuntimeException;

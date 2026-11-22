@@ -28,10 +28,7 @@ $variables = [
     'webTitle' => '测试', 'mail' => 'test@example.com', 'users' => [], 'list' => [], 'notice' => [], 'notices' => [],
     'timeCount' => 1, 'userCount' => 1, 'quota_used' => 0, 'user_count' => 1, 'account_count' => 0, 'job_count' => 0, 'execute_count' => 0,
     'accounts' => [], 'daily_limit' => 10, 'task_rows' => [], 'timing' => '', 'signature' => '', 'info_warning' => '', 'info_available' => false, 'level_info' => null,
-    'anyrouter_form' => ['user_id' => '', 'nickname' => '', 'proxy_mode' => 'platform', 'proxy_configured' => false],
-    'anyrouter_info' => app\service\AnyRouterAccountInfo::present([], '', '42'), 'anyrouter_proxy_label' => '平台代理',
-    'anyrouter_state' => 1, 'anyrouter_job' => ['enabled' => false, 'available' => true, 'last' => '尚未执行', 'next' => '',
-        'name' => '每日签到', 'description' => '通过代理完成 AnyRouter 签到'],
+
     'agentrouter_form' => ['user_id' => '', 'nickname' => '', 'password_configured' => false],
     'agentrouter_info' => app\service\AgentRouterAccountInfo::present([], '', 'fixture-user'),
     'agentrouter_state' => 1, 'agentrouter_job' => ['enabled' => false, 'available' => true, 'last' => '尚未执行', 'next' => '',
@@ -97,7 +94,7 @@ try {
         'user_id' => '42'];
     foreach ([''] as $themePath) {
     $populatedViewPath = $root . '/app/index/view/' . $themePath;
-    foreach (['netease', 'bilibili', 'anyrouter', 'agentrouter', 'qrcode'] as $platform) {
+    foreach (['netease', 'bilibili', 'agentrouter', 'qrcode'] as $platform) {
         foreach ($platform === 'qrcode' ? ['list'] : ['list', 'info'] as $page) {
             $relative = 'console/' . $platform . '/' . $page . '.html';
             $engine = new think\Template($templateConfig($populatedViewPath));
@@ -112,16 +109,7 @@ try {
                     $taskRows = [array_replace($task, ['execute_name' => 'coinadd', 'name' => '每日投币'])];
                 }
                 $populated = ['list' => [$account], 'task_rows' => $taskRows];
-                if ($platform === 'anyrouter') {
-                    $populated += ['anyrouter_form' => ['user_id' => '42', 'nickname' => 'AnyRouter 测试账号',
-                        'proxy_mode' => 'custom', 'proxy_configured' => true],
-                        'anyrouter_info' => app\service\AnyRouterAccountInfo::present(['nickname' => '站点昵称', 'username' => 'fixture-user',
-                            'quota' => 62500000.0, 'used_quota' => 1750000.0, 'quota_per_unit' => 500000.0,
-                            'display_in_currency' => true, 'request_count' => 321, 'group' => 'default'], '日常使用', '42'),
-                        'anyrouter_job' => ['enabled' => true, 'available' => true, 'last' => '2026-11-12 09:00:00', 'next' => '2026-11-13 09:00:00',
-                            'name' => '每日签到', 'description' => '通过代理完成 AnyRouter 签到'],
-                        'timing' => '09:00'];
-                }
+
                 if ($platform === 'agentrouter') {
                     $populated += ['agentrouter_form' => ['user_id' => 'fixture-user', 'nickname' => 'AgentRouter 测试账号',
                         'password_configured' => true],
@@ -144,15 +132,7 @@ try {
                     functionalCheck(str_contains($html, 'data-execute-name="coinadd"')
                         && str_contains($html, 'data-task-toggle="coinadd"'), 'Retained task controls disappeared');
                 }
-                if ($platform === 'anyrouter' && $page === 'info') {
-                    functionalCheck(str_contains($html, '基本信息') && str_contains($html, '账户信息')
-                        && str_contains($html, '$125.00') && str_contains($html, '$3.50') && str_contains($html, '日常使用')
-                        && str_contains($html, 'fixture-user') && str_contains($html, 'data-anyrouter-toggle="sign_in"')
-                        && str_contains($html, 'task_logs_datatables.js') && str_contains($html, 'data-type="anyrouter"'),
-                        'Unified AnyRouter profile, task switch or shared log table did not render');
-                    functionalCheck(!str_contains($html, 'name="cookie"') && str_contains($html, '/index/console/anyrouter/update/42'),
-                        'Account credentials still replace the task information panel');
-                }
+
                 if ($platform === 'agentrouter' && $page === 'info') {
                     functionalCheck(str_contains($html, '基本信息') && str_contains($html, '账户信息')
                         && str_contains($html, '$125.00') && str_contains($html, '$3.50') && str_contains($html, '日常使用')
@@ -248,21 +228,6 @@ try {
         }
     };
 
-    $anyrouterHtml = $render('index', 'console/anyrouter/info.html', array_replace($variables, [
-        'anyrouter_info' => array_replace($variables['anyrouter_info'], ['nickname' => $payload, 'username' => $attributePayload,
-            'cookies' => ['session' => 'private-cookie-value'], 'proxy_url' => 'http://user:private-proxy-password@8.8.8.8:80']),
-    ]));
-    $assertEncoded('AnyRouter remark and username', $anyrouterHtml, [$payload, $attributePayload]);
-    functionalCheck(!str_contains($anyrouterHtml, 'private-cookie-value')
-        && !str_contains($anyrouterHtml, 'private-proxy-password'), 'AnyRouter template exposed stored credentials');
-    $anyrouterUpdate = $render('index', 'console/anyrouter/add.html', array_replace($variables, [
-        'anyrouter_form' => ['user_id' => '42', 'nickname' => $payload, 'proxy_mode' => 'custom', 'proxy_configured' => true,
-            'cookies' => ['session' => 'private-cookie-value'], 'proxy_url' => 'http://user:private-proxy-password@8.8.8.8:80'],
-    ]));
-    $assertEncoded('AnyRouter update remark', $anyrouterUpdate, [$payload]);
-    functionalCheck(str_contains($anyrouterUpdate, '备注名') && str_contains($anyrouterUpdate, '留空保留已保存的代理')
-        && !str_contains($anyrouterUpdate, 'private-cookie-value') && !str_contains($anyrouterUpdate, 'private-proxy-password'),
-        'Account update lost the remark or exposed stored credentials');
 
     $publicQr = $render('index', 'index/qrcode.html', array_replace($variables, [
         'name' => $payload, 'type' => 'qq', 'url' => 'https://pay.example/qr',

@@ -2,6 +2,13 @@
 
 本文件记录 LoopDeck 的功能变更、修复与验证结果。最新发布以 GitHub Release 与 `VERSION` 为准。
 
+## 未发布
+
+**移除 AnyRouter 平台**
+
+- 删除 AnyRouter 账号页、每日签到任务、代理池与站长代理设置，统一调度、导航、帮助中心、安装种子和部署环境变量不再包含该平台；旧安装中的历史任务与日志保留但不再执行或展示。
+- AgentRouter 继续保留，代理地址校验与解析能力迁至 `extend/agentrouter/ProxyEndpoint.php`；移除回归钉住删除边界并确认 AgentRouter 任务可用。
+
 ## 当前版本
 
 ### v1.2.53（2026-11-17）

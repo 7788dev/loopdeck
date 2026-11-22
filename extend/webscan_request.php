@@ -76,7 +76,7 @@ function webscan_opaque_post_field(string $key): bool
     [$controller, $action, $argument] = $target;
     if ($key === 'source') {
         return $controller === 'admin:ajax' && $action === 'set'
-            && in_array($argument, ['agentrouterProxy', 'anyrouterProxy'], true);
+            && $argument === 'agentrouterProxy';
     }
     if ($controller === 'loginajax') {
         return in_array($action, $key === 'username' ? ['login', 'reg'] : ['login', 'reg', 'reset'], true);

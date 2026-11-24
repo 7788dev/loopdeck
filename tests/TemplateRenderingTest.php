@@ -36,7 +36,8 @@ $variables = [
     'data' => ['user_id' => '42', 'state' => 1, 'timing' => '', 'uid' => 1],
     'a_data' => ['user_id' => '42', 'mid' => '42', 'nickname' => '测试用户', 'avatar' => ''],
     'details' => ['level_now' => 1, 'level_next' => 2, 'listenSongs' => 0, 'listennum' => 0, 'loginnum' => 0],
-    'epic_enabled' => false, 'epic_next' => '', 'notification' => app\service\UserNotificationSettings::redact(app\service\UserNotificationSettings::defaults()),
+    'epic_enabled' => false, 'epic_next' => '', 'epic_stale' => false, 'epic_updated_at' => 0,
+    'notification' => app\service\UserNotificationSettings::redact(app\service\UserNotificationSettings::defaults()),
     'notification_error' => '', 'email_available' => false, 'deliveries' => [], 'email_ready' => false, 'email_enabled' => false, 'email_password_configured' => false,
     'notification_email_available' => false, 'notification_can_epic' => false, 'notification_deliveries' => [],
     'database_auto_configured' => true, 'install_token_required' => false, 'name' => '测试收款人', 'type' => 'wechat', 'url' => 'wxp://fixture',
@@ -69,6 +70,8 @@ try {
                 }
                 if ($module === 'index' && $relative === 'console/epic/weeklyGame.html') {
                     functionalCheck(str_contains($html, '暂未获取到周免活动信息'), 'Empty Epic catalog lost its explanation');
+                    functionalCheck(str_contains($html, 'data-epic-page') && str_contains($html, 'data-epic-loading')
+                        && str_contains($html, 'epic.js'), 'Epic page lost its non-blocking async loading shell');
                 }
                 if ($module === 'index' && $relative === 'console/qrcode/create.html') {
                     functionalCheck(substr_count($html, 'data-max-bytes="' . app\service\QrcodeUpload::MAX_BYTES . '"') === 3,

@@ -50,6 +50,32 @@ class Ajax extends Common
 
     public function epic($act = null)
     {
+        if ($act === 'weeklygames') {
+            try {
+                $catalog = (new \epic\Epic())->refreshCatalog(
+                    (string)Request::param('refresh', '') === '1'
+                );
+                $games = (array)($catalog['games'] ?? []);
+                $error = (string)($catalog['error'] ?? '');
+                $fetchedAt = (int)($catalog['fetched_at'] ?? 0);
+                return resultJson($games === [] && $error !== '' ? 0 : 1, $error, [
+                    'html' => $games === []
+                        ? ''
+                        : \think\facade\View::fetch('common/epic_games', ['list' => $games]),
+                    'count' => count($games),
+                    'updated_at' => $fetchedAt,
+                    'updated_label' => $fetchedAt > 0 ? date('m-d H:i', $fetchedAt) : '',
+                    'stale' => (bool)($catalog['stale'] ?? false),
+                    'refreshing' => (bool)($catalog['refreshing'] ?? false),
+                    'error' => $error,
+                ]);
+            } catch (\Throwable $exception) {
+                return resultJson(0, '周免信息获取失败，请稍后重试', [
+                    'html' => '', 'count' => 0, 'updated_at' => 0, 'updated_label' => '',
+                    'stale' => true, 'refreshing' => false, 'error' => '周免信息获取失败，请稍后重试',
+                ]);
+            }
+        }
         return resultJson(0, 'Epic 提醒已移至个人中心，请在那里选择渠道和通知时间', [
             'url' => '/index/console/user/profile#notifications',
         ]);

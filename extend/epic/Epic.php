@@ -6,26 +6,132 @@ namespace epic;
 
 /**
  * Minimal client for Epic's public free-games catalog endpoint.
+ *
+ * The store endpoint is frequently unreachable from mainland networks. Pages
+ * must therefore only read the local snapshot; upstream refreshes happen from
+ * the async endpoint (and scheduled notifications) behind a short retry
+ * budget. A stale snapshot is always preferable to blocking a page request.
  */
 class Epic
 {
     private const CATALOG_URL = 'https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions';
 
+    private const CACHE_KEY = 'epic_weekly_free_games_v3';
+    private const LEGACY_CACHE_KEY = 'epic_weekly_free_games_v2';
+    private const REFRESH_LOCK_KEY = 'epic_weekly_free_games_refreshing';
+    private const RETRY_KEY = 'epic_weekly_free_games_retry';
+
+    private const FRESH_SECONDS = 3600;
+    private const EMPTY_FRESH_SECONDS = 600;
+    private const RETAIN_SECONDS = 604800;
+    private const RETRY_SECONDS = 60;
+    private const LOCK_SECONDS = 30;
+
     public function getWeeklyFreeGames(): array
     {
-        // 周免一周才换一次；每个页面/每封邮件都同步请求上游（20s 超时）会把
-        // Epic 页面拖住，缓存 1 小时即可。
-        $cached = \think\facade\Cache::get('epic_weekly_free_games_v2');
-        if (is_array($cached)) {
-            return $cached;
+        $cached = $this->cachedPayload();
+        if ($cached !== null && $this->isFresh($cached)) {
+            return $cached['games'];
         }
 
-        $games = $this->fetchWeeklyFreeGames();
-        \think\facade\Cache::set('epic_weekly_free_games_v2', $games, $games !== [] ? 3600 : 120);
-        return $games;
+        $result = $this->refreshCatalog();
+        // Notifications must never present last week's games as this week's.
+        return !empty($result['refreshed']) ? $result['games'] : [];
     }
 
-    private function fetchWeeklyFreeGames(): array
+    /**
+     * Last known catalog without contacting Epic.
+     */
+    public function cachedPayload(): ?array
+    {
+        $cached = \think\facade\Cache::get(self::CACHE_KEY);
+        if (is_array($cached) && isset($cached['games']) && is_array($cached['games'])) {
+            return [
+                'games' => array_values($cached['games']),
+                'fetched_at' => (int)($cached['fetched_at'] ?? 0),
+            ];
+        }
+
+        // Older releases stored the bare list under v2. Keep it as a stale
+        // snapshot so existing installations render cards while refreshing.
+        $legacy = \think\facade\Cache::get(self::LEGACY_CACHE_KEY);
+        if (is_array($legacy)) {
+            return ['games' => array_values($legacy), 'fetched_at' => 0];
+        }
+
+        return null;
+    }
+
+    public function isFresh(array $payload, ?int $now = null): bool
+    {
+        $fetchedAt = (int)($payload['fetched_at'] ?? 0);
+        if ($fetchedAt <= 0) {
+            return false;
+        }
+
+        $now ??= time();
+        $ttl = empty($payload['games']) ? self::EMPTY_FRESH_SECONDS : self::FRESH_SECONDS;
+        return $now - $fetchedAt < $ttl;
+    }
+
+    /**
+     * Refresh the catalog at most once per lock window.
+     *
+     * A failed upstream request returns the previous snapshot plus an error
+     * description, so page rendering can keep showing local data.
+     */
+    public function refreshCatalog(bool $force = false): array
+    {
+        $cached = $this->cachedPayload() ?? ['games' => [], 'fetched_at' => 0];
+        if (!$force && $this->isFresh($cached)) {
+            return $this->result($cached['games'], $cached['fetched_at'], false, false, '', true);
+        }
+
+        $retryAt = (int)\think\facade\Cache::get(self::RETRY_KEY);
+        if (!$force && $retryAt > time()) {
+            return $this->result($cached['games'], $cached['fetched_at'], true, false,
+                '无法连接 Epic 商店，请稍后重试', false);
+        }
+
+        if (\think\facade\Cache::get(self::REFRESH_LOCK_KEY)) {
+            return $this->result($cached['games'], $cached['fetched_at'], true, true, '', false);
+        }
+
+        \think\facade\Cache::set(self::REFRESH_LOCK_KEY, 1, self::LOCK_SECONDS);
+        try {
+            $games = $this->fetchWeeklyFreeGames();
+            if ($games === null) {
+                \think\facade\Cache::set(self::RETRY_KEY, time() + self::RETRY_SECONDS, self::RETRY_SECONDS);
+                return $this->result($cached['games'], $cached['fetched_at'], true, false,
+                    '无法连接 Epic 商店，请稍后重试', false);
+            }
+
+            \think\facade\Cache::delete(self::RETRY_KEY);
+            $fetchedAt = time();
+            \think\facade\Cache::set(self::CACHE_KEY, ['games' => $games, 'fetched_at' => $fetchedAt], self::RETAIN_SECONDS);
+            return $this->result($games, $fetchedAt, false, false, '', true);
+        } catch (\Throwable $exception) {
+            \think\facade\Cache::set(self::RETRY_KEY, time() + self::RETRY_SECONDS, self::RETRY_SECONDS);
+            return $this->result($cached['games'], $cached['fetched_at'], true, false,
+                '无法连接 Epic 商店，请稍后重试', false);
+        } finally {
+            \think\facade\Cache::delete(self::REFRESH_LOCK_KEY);
+        }
+    }
+
+    private function result(array $games, int $fetchedAt, bool $stale, bool $refreshing, string $error, bool $refreshed): array
+    {
+        return [
+            'games' => array_values($games),
+            'fetched_at' => $fetchedAt,
+            'stale' => $stale,
+            'refreshing' => $refreshing,
+            'error' => $error,
+            'refreshed' => $refreshed,
+        ];
+    }
+
+    private function fetchWeeklyFreeGames(): ?array
     {
         $payload = $this->request('GET', self::CATALOG_URL, [
             'locale' => 'zh-CN',
@@ -33,7 +139,7 @@ class Epic
             'allowCountries' => 'CN',
         ]);
         if (!is_array($payload)) {
-            return [];
+            return null;
         }
 
         return $this->parseCatalog($payload);
@@ -95,8 +201,10 @@ class Epic
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_CONNECTTIMEOUT => 8,
-            CURLOPT_TIMEOUT => 20,
+            // Keep the async refresh short: a dead route should fail well
+            // before the page's request budget is exhausted.
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
             CURLOPT_MAXREDIRS => 4,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
@@ -115,7 +223,7 @@ class Epic
         curl_close($ch);
 
         if (!is_string($body) || $status < 200 || $status >= 300) {
-            return $decodeJson ? [] : '';
+            return $decodeJson ? null : '';
         }
         if (!$decodeJson) {
             return $body;
@@ -185,5 +293,4 @@ class Epic
                 : 'https://store.epicgames.com/zh-CN/free-games',
         ];
     }
-
 }

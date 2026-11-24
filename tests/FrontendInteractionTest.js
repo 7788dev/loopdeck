@@ -11,6 +11,7 @@ require('./QrUploadAndVerificationTest.js');
 require('./AgentRouterProxyInteractionTest.js');
 
 require('./AccountPageLifecycleTest.js');
+require('./EpicPageInteractionTest.js');
 
 // Exercise the AgentRouter account script: proxy switch, secret-field submission and PJAX rebinding.
 for (const platform of ['agentrouter']) {

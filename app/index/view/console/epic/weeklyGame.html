@@ -1,41 +1,76 @@
 {extend name="common/layout"/}
 {block name="head"}{include file="console/head" /}{/block}
 {block name="main"}
-<div class="wrapper wrapper-content animated fadeInUp">
-    <div class="row">
-        <div class="col-lg-12">
-            <div class="ibox float-e-margins">
-                <div class="ibox-content text-center">
-                    <h2 class="font-bold">Epic 每周免费游戏</h2>
-                    <p class="text-muted">提醒渠道和时间统一在个人中心设置，支持 Bark、PushPlus、WxPusher，以及本站开放的邮件推送。</p>
-                    <p>{if condition="$epic_enabled"}<span class="label label-success">提醒已开启</span> <span class="text-muted"><small>下次：{$epic_next}</small></span>{else /}<span class="label label-default">提醒未开启</span>{/if}</p>
-                    <a class="btn btn-primary" data-pjax href="/index/console/user/profile#notifications"><i class="fa fa-bell"></i> 管理提醒设置</a>
-                    <p class="help-block">本功能发送游戏活动提醒，领取游戏需在 Epic 商店自行完成。</p>
-                </div>
+<div class="wrapper wrapper-content epic-page"
+     data-epic-page
+     data-epic-stale="{if condition="!empty($epic_stale)"}1{else /}0{/if}"
+     data-epic-has-data="{if condition="count($list) gt 0"}1{else /}0{/if}">
+    <div class="epic-hero">
+        <div class="epic-hero-main">
+            <span class="epic-eyebrow"><i class="fa fa-gamepad" aria-hidden="true"></i> EPIC GAMES</span>
+            <h1>Epic 每周免费游戏</h1>
+            <p>每周免费游戏一览。提醒渠道和时间统一在个人中心设置，支持 Bark、PushPlus、WxPusher，以及本站开放的邮件推送。</p>
+            <p class="epic-hero-note"><i class="fa fa-info-circle" aria-hidden="true"></i> 本功能发送游戏活动提醒，领取游戏需在 Epic 商店自行完成。</p>
+        </div>
+        <div class="epic-hero-side">
+            <div class="epic-reminder">
+                {if condition="$epic_enabled"}
+                <span class="label label-success"><i class="fa fa-bell" aria-hidden="true"></i> 提醒已开启</span>
+                {if condition="$epic_next neq ''"}<span class="epic-next">下次：{$epic_next}</span>{/if}
+                {else /}
+                <span class="label label-default">提醒未开启</span>
+                {/if}
+            </div>
+            <div class="epic-actions">
+                <a class="btn btn-primary" data-pjax href="/index/console/user/profile#notifications"><i class="fa fa-bell"></i> 管理提醒设置</a>
+                <button type="button" class="btn btn-default" data-epic-refresh aria-label="刷新免费游戏信息"><i class="fa fa-refresh"></i> 刷新</button>
+            </div>
+            <p class="epic-updated"><i class="fa fa-clock-o" aria-hidden="true"></i> {if condition="!empty($epic_updated_at)"}数据更新于 <span data-epic-updated>{:date('m-d H:i', (int)$epic_updated_at)}</span>{else /}<span data-epic-updated>等待首次同步</span>{/if}</p>
+        </div>
+    </div>
+
+    <div class="epic-loading" data-epic-loading role="status" aria-live="polite" {if condition="count($list) gt 0"}hidden{/if}>
+        <div class="epic-loading-head">
+            <span class="epic-loading-dot" aria-hidden="true"></span>
+            正在从 Epic 商店获取本周免费游戏，首次同步可能需要几秒…
+        </div>
+        <div class="epic-skeleton-grid" aria-hidden="true">
+            <div class="epic-skeleton-card">
+                <div class="epic-skeleton-media"></div>
+                <div class="epic-skeleton-line"></div>
+                <div class="epic-skeleton-line short"></div>
+            </div>
+            <div class="epic-skeleton-card">
+                <div class="epic-skeleton-media"></div>
+                <div class="epic-skeleton-line"></div>
+                <div class="epic-skeleton-line short"></div>
+            </div>
+            <div class="epic-skeleton-card">
+                <div class="epic-skeleton-media"></div>
+                <div class="epic-skeleton-line"></div>
+                <div class="epic-skeleton-line short"></div>
+            </div>
+            <div class="epic-skeleton-card">
+                <div class="epic-skeleton-media"></div>
+                <div class="epic-skeleton-line"></div>
+                <div class="epic-skeleton-line short"></div>
             </div>
         </div>
     </div>
-    {if condition="count($list) eq 0"}
-    <div class="row">
-        <div class="col-md-12"><div class="alert alert-info">暂未获取到周免活动信息，请稍后再试。</div></div>
-    </div>
-    {/if}
-    {foreach name=":array_chunk($list, 2)" item="games"}
-    <div class="row">
-        {foreach $games as $game}
-        <div class="col-md-6">
-            <a class="ibox float-e-margins no-margins" style="display: block; overflow: hidden;" href="{:html_escape(safe_http_url((string)$game['productUrl']))}" target="_blank" rel="noopener noreferrer">
-                {if condition="$game.image neq ''"}<img class="img-responsive" style="aspect-ratio:16/9;object-fit:cover" src="{$game.image}" alt="{$game.title}" loading="lazy">{/if}
-                <div class="ibox-content">
-                    <span class="label {if condition='$game.available'}label-success{else /}label-info{/if}">{if condition="$game.available"}限时免费{else /}即将免费{/if}</span>
-                    <h3>{$game.title}</h3>
-                    <p class="text-muted">{$game.description}</p>
-                    <p><small>{:date('m-d H:i', (int)$game['start_at'])} 至 {:date('m-d H:i', (int)$game['end_at'])}</small></p>
-                </div>
-            </a>
+
+    <div class="epic-board" data-epic-board aria-live="polite">
+        <div data-epic-list>
+            {if condition="count($list) gt 0"}{include file="common/epic_games" /}{/if}
         </div>
-        {/foreach}
+        <div class="epic-empty" data-epic-empty hidden>
+            <i class="fa fa-gamepad" aria-hidden="true"></i>
+            <p>暂未获取到周免活动信息，请稍后再试。</p>
+            <p class="text-muted epic-error-line" data-epic-error hidden></p>
+            <button type="button" class="btn btn-primary btn-sm" data-epic-retry><i class="fa fa-refresh"></i> 重新获取</button>
+        </div>
     </div>
-    {/foreach}
 </div>
+{/block}
+{block name="foot"}
+<script src="/static/js/epic.js?v={:app_version()}"></script>
 {/block}

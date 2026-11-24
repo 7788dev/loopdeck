@@ -18,6 +18,7 @@ Route::group('console', function () {
     Route::rule('bilibili/[:act]/[:mid]', 'console/bilibili');
 
     Route::rule('agentrouter/[:act]/[:user_id]', 'console/agentrouter')->pattern(['user_id' => '[^/]+']);
+    Route::rule('epic/act/[:act]', 'console/epic');
     Route::rule('user/[:act]', 'console/user');
     Route::rule('shop/[:act]', 'console/shop');
     Route::rule('qrcode/[:act]/[:uid]', 'console/qrcode');

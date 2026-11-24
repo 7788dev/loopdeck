@@ -463,11 +463,17 @@ class Console
         }
         $job = Jobs::where('zid', WEB_ID)->where('uid', (int)Session::get('user.uid'))
             ->where('type', 'epic')->where('do', 'weeklyGameNotify')->find();
+        // Rendering must never wait for Epic's store backend: read the local
+        // snapshot and let the page fetch a fresh catalog asynchronously.
+        $epic = new \epic\Epic();
+        $catalog = $epic->cachedPayload();
         return view('console/epic/weeklyGame', [
             'epic_enabled' => $job && (int)$job['state'] === 1,
             'epic_next' => $job && (int)$job['state'] === 1 && (int)$job['nextExecute'] > 0
                 ? date('m-d H:i', (int)$job['nextExecute']) : '',
-            'list' => (new \epic\Epic())->getWeeklyFreeGames(),
+            'list' => $catalog['games'] ?? [],
+            'epic_updated_at' => (int)($catalog['fetched_at'] ?? 0),
+            'epic_stale' => $catalog === null || !$epic->isFresh($catalog),
         ]);
     }
 

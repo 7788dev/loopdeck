@@ -1,0 +1,33 @@
+{foreach name=":array_chunk($list, 2)" item="games"}
+<div class="row epic-card-row">
+    {foreach $games as $game}
+    <div class="col-sm-6 col-md-6 epic-card-col">
+        <a class="epic-card" href="{:html_escape(safe_http_url((string)$game['productUrl']))}" target="_blank" rel="noopener noreferrer">
+            <div class="epic-card-media">
+                {if condition="!empty($game['image'])"}
+                <img src="{$game.image}" alt="{$game.title}" width="640" height="360" loading="lazy" decoding="async">
+                {else /}
+                <div class="epic-card-placeholder" aria-hidden="true"><i class="fa fa-gamepad"></i></div>
+                {/if}
+                <span class="epic-card-badge {if condition="!empty($game['available'])"}is-free{else /}is-soon{/if}">{if condition="!empty($game['available'])"}限时免费{else /}即将免费{/if}</span>
+            </div>
+            <div class="epic-card-body">
+                <h3 class="epic-card-title">{$game.title}</h3>
+                {if condition="!empty($game['description'])"}<p class="epic-card-desc">{$game.description}</p>{/if}
+                <div class="epic-card-meta">
+                    <span><i class="fa fa-calendar-o" aria-hidden="true"></i> {:date('m-d H:i', (int)$game['start_at'])} 至 {:date('m-d H:i', (int)$game['end_at'])}</span>
+                    {if condition="!empty($game['available']) && isset($game['leftDay'])"}
+                    <span class="epic-card-remaining">剩余 {$game.leftDay} 天</span>
+                    {elseif condition="!empty($game['available'])" /}
+                    <span class="epic-card-remaining">限时免费</span>
+                    {else /}
+                    <span class="epic-card-start">{:date('m-d', (int)$game['start_at'])} 开始</span>
+                    {/if}
+                </div>
+                {if condition="!empty($game['originalPrice'])"}<p class="epic-card-price">原价 {$game.originalPrice}</p>{/if}
+            </div>
+        </a>
+    </div>
+    {/foreach}
+</div>
+{/foreach}

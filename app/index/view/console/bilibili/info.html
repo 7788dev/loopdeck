@@ -2,9 +2,6 @@
 {block name="head"}{include file="console/head" /}{/block}
 {block name="main"}
 <style>
-    .task-table td {
-        white-space: nowrap;
-    }
     #bilibili-experience-summary .table th,
     #bilibili-experience-summary .table td {
         white-space: normal;
@@ -17,31 +14,6 @@
         padding-left: 4px;
         padding-right: 4px;
     }
-    /* 数据库任务图标使用 Codebase 的 si 字体名，若依主题仅加载 Font Awesome 4.7，
-       这里用 :before 把用到的 si-* 图标映射为语义相近的 fa 图标（纯样式，无逻辑改动）。 */
-    .fa.si:before {
-        font-family: FontAwesome;
-        font-weight: normal;
-        font-style: normal;
-        display: inline-block;
-    }
-    .fa.si-badge:before { content: "\f0a3"; }
-    .fa.si-camcorder:before { content: "\f03d"; }
-    .fa.si-compass:before { content: "\f14e"; }
-    .fa.si-diamond:before { content: "\f219"; }
-    .fa.si-drawer:before { content: "\f01c"; }
-    .fa.si-earphones:before { content: "\f025"; }
-    .fa.si-fire:before { content: "\f06d"; }
-    .fa.si-flag:before { content: "\f024"; }
-    .fa.si-game-controller:before { content: "\f11b"; }
-    .fa.si-graduation:before { content: "\f19d"; }
-    .fa.si-heart:before { content: "\f004"; }
-    .fa.si-music-tone-alt:before { content: "\f001"; }
-    .fa.si-paper-plane:before { content: "\f1d8"; }
-    .fa.si-present:before { content: "\f06b"; }
-    .fa.si-rocket:before { content: "\f135"; }
-    .fa.si-screen-desktop:before { content: "\f108"; }
-    .fa.si-trophy:before { content: "\f091"; }
 </style>
 <div class="wrapper wrapper-content animated fadeInUp">
     <div class="row">

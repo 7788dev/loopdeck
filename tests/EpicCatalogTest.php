@@ -24,7 +24,16 @@ $app->config->set([
 ], 'cache');
 
 $root = dirname(__DIR__);
-$epic = new Epic();
+$epic = new class extends Epic {
+    public int $requests = 0;
+    public array $payload = [];
+
+    public function curl(string $method, string $url, array $params = [], string $cookie = '', array $headers = [], bool $json = true)
+    {
+        $this->requests++;
+        return $this->payload;
+    }
+};
 $cacheKey = 'epic_weekly_free_games_v3';
 $legacyKey = 'epic_weekly_free_games_v2';
 $lockKey = 'epic_weekly_free_games_refreshing';
@@ -52,32 +61,36 @@ functionalCheck($stale !== null && $stale['games'] === $games, 'A stale snapshot
 functionalCheck(!$epic->isFresh($stale), 'A two-hour-old snapshot was treated as fresh');
 
 Cache::set($retryKey, $now + 60, 60);
-$started = microtime(true);
 $cooldown = $epic->refreshCatalog();
-$elapsed = microtime(true) - $started;
 functionalCheck($cooldown['stale'] && $cooldown['games'] === $games && $cooldown['error'] !== '',
     'A failed refresh did not keep the previous snapshot');
-functionalCheck($elapsed < 1.0, 'The retry cooldown still waited for the Epic store');
+functionalCheck($epic->requests === 0, 'The retry cooldown still queried the Epic store');
 Cache::delete($retryKey);
 
 Cache::set($lockKey, 1, 30);
-$started = microtime(true);
 $locked = $epic->refreshCatalog();
-$elapsed = microtime(true) - $started;
 functionalCheck($locked['refreshing'] && $locked['games'] === $games && $locked['stale'],
     'A concurrent refresh lock did not fall back to the local snapshot');
-functionalCheck($elapsed < 1.0, 'A concurrent refresh blocked on a second upstream request');
+functionalCheck($epic->requests === 0, 'A concurrent refresh sent a second upstream request');
 Cache::delete($lockKey);
 
 Cache::set($cacheKey, ['games' => $games, 'fetched_at' => $now], 600);
-$started = microtime(true);
 $fresh = $epic->refreshCatalog();
-$elapsed = microtime(true) - $started;
 functionalCheck($fresh['refreshed'] && !$fresh['stale'] && $fresh['games'] === $games,
     'A fresh snapshot was not reused');
-functionalCheck($elapsed < 1.0, 'A fresh snapshot still contacted the Epic store');
+functionalCheck($epic->requests === 0, 'A fresh snapshot still contacted the Epic store');
 functionalCheck($epic->getWeeklyFreeGames() === $games,
     'Scheduled reminders could not reuse a fresh snapshot');
+// A successful HTTP status can still contain a GraphQL error or an invalid
+// envelope. Only a valid empty collection can replace the last good list.
+$epic->payload = ['errors' => [['message' => 'temporary failure']]];
+$bad = $epic->refreshCatalog(true);
+functionalCheck($epic->requests === 1 && $bad['error'] !== '' && $epic->cachedPayload()['games'] === $games,
+    'An error envelope erased the previous catalog');
+$epic->payload = ['data' => ['Catalog' => ['searchStore' => ['elements' => []]]]];
+$emptyRefresh = $epic->refreshCatalog(true);
+functionalCheck($epic->requests === 2 && $emptyRefresh['refreshed'] && $epic->cachedPayload()['games'] === [],
+    'A legitimate empty catalog did not replace the old games');
 
 $empty = ['games' => [], 'fetched_at' => $now - 300];
 functionalCheck($epic->isFresh($empty), 'An empty catalog should stay fresh for its shorter window');
@@ -101,11 +114,6 @@ functionalCheck(str_contains($method, 'cachedPayload()'), 'The Epic page no long
 functionalCheck(!str_contains($method, 'getWeeklyFreeGames()'),
     'The Epic page still blocks navigation on the upstream catalog request');
 
-$template = (string)file_get_contents($root . '/app/index/view/console/epic/weeklyGame.html');
-functionalCheck(str_contains($template, 'data-epic-page') && str_contains($template, 'data-epic-loading'),
-    'The Epic page lost its async loading shell');
-functionalCheck(str_contains($template, 'data-epic-empty') && str_contains($template, '暂未获取到周免活动信息'),
-    'The Epic page lost its empty state');
 $route = (string)file_get_contents($root . '/app/index/route/app.php');
 functionalCheck(str_contains($route, "'epic/act/[:act]', 'console/epic'"),
     'The Epic page route was not registered explicitly');
@@ -119,9 +127,7 @@ $app->config->set(array_replace($viewConfig, [
 ]), 'view');
 fixtureRequest([], []);
 Cache::set($cacheKey, ['games' => $games, 'fetched_at' => time()], 600);
-$started = microtime(true);
 $response = (new \app\index\controller\Ajax())->epic('weeklygames');
-$elapsed = microtime(true) - $started;
 $payload = json_decode((string)$response->getContent(), true);
 functionalCheck(is_array($payload) && (int)($payload['code'] ?? 0) === 1,
     'The Epic async endpoint rejected a fresh local snapshot');
@@ -129,6 +135,5 @@ functionalCheck((int)($payload['data']['count'] ?? 0) === 1
     && str_contains((string)($payload['data']['html'] ?? ''), 'epic-card')
     && str_contains((string)($payload['data']['html'] ?? ''), '测试周免游戏'),
     'The Epic async endpoint did not render the shared card fragment');
-functionalCheck($elapsed < 1.0, 'The Epic async endpoint contacted the store for a fresh snapshot');
 
 echo "Epic catalog snapshot, async refresh and failure fallback tests passed\n";

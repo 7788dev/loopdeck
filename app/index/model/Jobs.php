@@ -12,6 +12,7 @@ use think\Collection;
 use think\db\exception\DataNotFoundException;
 use think\db\exception\DbException;
 use think\db\exception\ModelNotFoundException;
+use think\facade\Db;
 use think\facade\Session;
 use think\Model;
 
@@ -70,23 +71,31 @@ class Jobs extends Model
             return false;
         }
 
-        $self = new static();
-        $tasks = Tasks::getTaskList($type);
-        $nextExecute = self::nextExecutionForAccount((string)$type, (string)$user_id, $uid);
-        foreach ($tasks as $key => $value) {
-            $taskName = (string)$value['execute_name'];
-            $offline = $type === 'bilibili'
-                && BilibiliTaskExecutor::offlineReason($taskName) !== null;
-            if (!$self::getJobInfo($type, $user_id, $value['execute_name'], $uid)) {
-                $self->create([
-                    'uid' => $uid,
-                    'type' => $type,
-                    'user_id' => $user_id,
-                    'do' => $value['execute_name'],
-                    'state' => $offline ? 0 : 1,
-                    'nextExecute' => $offline ? 0 : $nextExecute,
-                ]);
-            }
+        $taskNames = Tasks::getTaskList($type)->column('execute_name');
+        $jobs = static::where('uid', $uid)->where('type', $type)->where('user_id', $user_id);
+        $missing = array_diff($taskNames, (clone $jobs)->column('do'));
+        if ($missing !== []) {
+            Db::transaction(static function () use ($uid, $type, $user_id, $jobs, $missing): void {
+                // Recheck under the account lock when two page loads discover
+                // the same new task or an account is being removed.
+                $account = Accounts::where('uid', $uid)->where('type', $type)->where('user_id', $user_id)
+                    ->field('id')->lock(true)->find();
+                if (!$account) {
+                    return;
+                }
+                $missing = array_diff($missing, $jobs->whereIn('do', $missing)->lock(true)->column('do'));
+                if ($missing === []) {
+                    return;
+                }
+                $nextExecute = self::nextExecutionForAccount((string)$type, (string)$user_id, $uid);
+                foreach ($missing as $taskName) {
+                    $offline = $type === 'bilibili' && BilibiliTaskExecutor::offlineReason($taskName) !== null;
+                    static::create([
+                        'uid' => $uid, 'type' => $type, 'user_id' => $user_id, 'do' => $taskName,
+                        'state' => $offline ? 0 : 1, 'nextExecute' => $offline ? 0 : $nextExecute,
+                    ]);
+                }
+            });
         }
         self::disableOfflineBilibiliJobs($type, (string)$user_id, $uid);
         return true;

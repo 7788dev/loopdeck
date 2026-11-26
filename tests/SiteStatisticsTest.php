@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/FunctionalDatabaseBootstrap.php';
 
 use app\index\controller\Console;
+use app\index\model\Jobs;
 use app\index\model\Tasks;
 use app\index\model\Weblist;
 use app\service\SiteStatistics;
@@ -126,4 +127,19 @@ statisticsCheck(count(array_filter($freshQueries, static fn(string $sql): bool =
 statisticsCheck(count(array_filter($freshQueries, static fn(string $sql): bool => str_starts_with($sql, 'SELECT') && str_contains($sql, 'qa_tasks'))) === 2,
     'Fresh installation sync was not batched');
 
-echo "Site statistics cache and builtin catalog batching tests passed\n";
+// Exercise the actual account-page sync with enough tasks to detect N+1 reads.
+for ($i = 1; $i <= 12; $i++) {
+    Db::name('tasks')->insert(['type' => 'netease', 'execute_name' => 'fixture_' . $i, 'state' => 1]);
+}
+Jobs::refreshJob('netease', '1001', 1);
+statisticsCheck(Db::name('jobs')->where('uid', 1)->where('user_id', '1001')->whereLike('do', 'fixture_%')->count() === 12,
+    'Account sync did not create the missing tasks');
+$queriesSince($offset);
+Jobs::refreshJob('netease', '1001', 1);
+$warm = $queriesSince($offset);
+statisticsCheck(count(array_filter($warm, static fn(string $sql): bool => str_contains($sql, 'qa_jobs'))) === 1,
+    'Reopening a configured account read each job separately');
+statisticsCheck(!array_filter($warm, static fn(string $sql): bool => str_contains($sql, 'qa_accounts') || str_starts_with($sql, 'INSERT')),
+    'Reopening an account recalculated a schedule or rewrote existing tasks');
+
+echo "Site statistics cache, builtin catalog and account job batching tests passed\n";

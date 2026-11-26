@@ -1,36 +1,6 @@
 {extend name="common/layout"/}
 {block name="head"}{include file="console/head" /}{/block}
 {block name="main"}
-<style>
-    .task-table td {
-        white-space: nowrap;
-    }
-    /* 数据库任务图标使用 Codebase 的 si 字体名，若依主题仅加载 Font Awesome 4.7，
-       这里用 :before 把用到的 si-* 图标映射为语义相近的 fa 图标（纯样式，无逻辑改动）。 */
-    .fa.si:before {
-        font-family: FontAwesome;
-        font-weight: normal;
-        font-style: normal;
-        display: inline-block;
-    }
-    .fa.si-badge:before { content: "\f0a3"; }
-    .fa.si-camcorder:before { content: "\f03d"; }
-    .fa.si-compass:before { content: "\f14e"; }
-    .fa.si-diamond:before { content: "\f219"; }
-    .fa.si-drawer:before { content: "\f01c"; }
-    .fa.si-earphones:before { content: "\f025"; }
-    .fa.si-fire:before { content: "\f06d"; }
-    .fa.si-flag:before { content: "\f024"; }
-    .fa.si-game-controller:before { content: "\f11b"; }
-    .fa.si-graduation:before { content: "\f19d"; }
-    .fa.si-heart:before { content: "\f004"; }
-    .fa.si-music-tone-alt:before { content: "\f001"; }
-    .fa.si-paper-plane:before { content: "\f1d8"; }
-    .fa.si-present:before { content: "\f06b"; }
-    .fa.si-rocket:before { content: "\f135"; }
-    .fa.si-screen-desktop:before { content: "\f108"; }
-    .fa.si-trophy:before { content: "\f091"; }
-</style>
 <div class="wrapper wrapper-content animated fadeInUp">
     <div class="row">
         <div class="col-md-4">
@@ -60,7 +30,7 @@
                         <span class="text-danger">已失效</span>
                         {/if}
                     </b>
-                    <div><small class="text-muted">{$signature}</small></div>
+                    <div><small class="text-muted" data-netease-signature>{$signature}</small></div>
                     <hr>
                     <div style="margin-top: 5px;">
                         <span class="text-muted"><small>
@@ -85,51 +55,11 @@
                         等级信息
                     </h5>
                 </div>
-                <div class="ibox-content">
-                    {if condition="!$info_available"}
-                    <p class="alert alert-warning">暂时无法获取网易云等级信息，请稍后刷新；任务配置仍可修改。</p>
+                <div class="ibox-content" aria-live="polite" {if condition="!empty($profile_pending)"}data-netease-profile="{$a_data.user_id}"{/if}>
+                    {if condition="!empty($profile_pending)"}
+                    <p class="text-muted mb-0">正在读取累计听歌和等级信息…</p>
                     {else /}
-                    <table class="table table-striped">
-                        <tbody>
-                        <tr>
-                            <td>
-                                <i class="fa fa-star text-muted"></i>
-                                <span><small>当前等级：LV {$details['level_now']}</small></span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <i class="fa fa-music text-muted"></i>
-                                <span><small>累计听歌：{$details['listenSongs']}首</small></span>
-                            </td>
-                        </tr>
-                        {if condition="$details['level_now'] == 10"}
-                        <tr>
-                            <td class="text-center">
-                                <span class="text-muted"><small><b>等级已达满级</b></small></span>
-                            </td>
-                        </tr>
-                        {else /}
-                        <tr>
-                            <td class="text-center">
-                                <span class="text-muted"><small><b>—距升级 LV{$details['level_next']}—</b></small></span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <i class="fa fa-music text-muted"></i>
-                                <span><small>还需听歌：{$details['listennum']} 首</small></span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <i class="fa fa-check text-muted"></i>
-                                <span><small>还需登录：{$details['loginnum']} 天</small></span>
-                            </td>
-                        </tr>
-                        {/if}
-                        </tbody>
-                    </table>
+                    {include file="common/netease_level" /}
                     {/if}
                 </div>
             </div>
@@ -239,6 +169,36 @@
 {/block}
 {block name="foot"}
 <script src="/static/js/task_logs_datatables.js?v={:app_version()}"></script>
+{if condition="!empty($profile_pending)"}
+<script>
+(function ($) {
+    var panel = $('[data-netease-profile]');
+    if (!panel.length || panel.data('profileRequest')) return;
+    var request = $.ajax({
+        url: '/index/ajax/netease/profile', type: 'POST', dataType: 'json',
+        data: {user_id: panel.attr('data-netease-profile')}, timeout: 15000
+    });
+    panel.data('profileRequest', request);
+    function dispose() {
+        panel.removeData('profileRequest');
+        request.abort();
+    }
+    function unavailable() {
+        if (panel.data('profileRequest') === request) panel.text('暂时无法获取网易云等级信息，请稍后刷新。');
+    }
+    $(document).one('pjax:beforeReplace.ldNeteaseProfile', dispose);
+    request.done(function (result) {
+        if (panel.data('profileRequest') !== request) return;
+        if (!result || result.code !== 1 || !result.data) return unavailable();
+        panel.html(result.data.html).removeAttr('data-netease-profile');
+        $('[data-netease-signature]').text(result.data.signature || '');
+    }).fail(unavailable).always(function () {
+        panel.removeData('profileRequest');
+        $(document).off('pjax:beforeReplace.ldNeteaseProfile', dispose);
+    });
+})(jQuery);
+</script>
+{/if}
 <script>
     function updateConfig(execute_name, name, _this) {
         if (typeof ($(_this).data("config")) == 'object') {

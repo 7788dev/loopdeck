@@ -37,8 +37,18 @@ final class NeteaseDakaProgress
             return '等待执行；开始后自动补齐与核验，最长30分钟';
         }
         $target = max(1, min(300, (int)($latest['target'] ?? 300)));
-        $progress = min($target, max(0, (int)($latest['actual_progress'] ?? 0)));
-        $message = '已确认 ' . $progress . '/' . $target . ' 首';
+        $observed = $latest['listen_songs_observed'] ?? $latest['listen_songs_after'] ?? null;
+        $baseline = $latest['listen_songs_baseline'] ?? $latest['listen_songs_before'] ?? null;
+        $progress = $latest['actual_progress'] ?? null;
+        if ($progress === null && is_numeric($observed) && is_numeric($baseline)) {
+            $progress = (int)$observed - (int)$baseline;
+        }
+        $message = is_numeric($progress)
+            ? '已确认 ' . min($target, max(0, (int)$progress)) . '/' . $target . ' 首'
+            : '尚未取得本轮听歌计数';
+        if (is_numeric($observed)) {
+            $message .= '（累计 ' . (int)$observed . ' 首）';
+        }
         if (!empty($latest['completed'])) {
             return $message . '，今日已完成';
         }

@@ -8,6 +8,7 @@ use app\index\model\Jobs;
 use app\index\model\TaskLogs;
 use app\index\model\Tasks;
 use app\service\AutomaticSchedule;
+use app\service\NeteaseAccountSummary;
 use InvalidArgumentException;
 use netease\Netease as NeteaseClient;
 use netease\QRcode;
@@ -45,6 +46,8 @@ class Netease
                 return $this->set();
             case 'logs':
                 return $this->logs();
+            case 'profile':
+                return $this->profile();
             case 'reExecute':
                 return $this->reExecute();
             case 'listen':
@@ -52,6 +55,30 @@ class Netease
             default:
                 return resultJson(0, '不支持的操作');
         }
+    }
+
+    private function profile()
+    {
+        $userId = $this->postString('user_id');
+        $account = Accounts::findByUserId('netease', $userId);
+        if (!$account || (int)$account['state'] !== 1) {
+            return resultJson(0, '网易云账号不存在、已失效或无权查看');
+        }
+        $details = NeteaseAccountSummary::cached($account);
+        if ($details === null) {
+            $credentials = safe_unserialize_array((string)$account['data']);
+            if (empty($credentials['csrf']) || empty($credentials['musicu'])) {
+                return resultJson(0, '网易云账号凭据不完整，请重新登录');
+            }
+            $client = new NeteaseClient($userId, (string)$credentials['csrf'], (string)$credentials['musicu'], [
+                'sdk' => ['timeout' => 5, 'connect_timeout' => 2],
+            ]);
+            $details = NeteaseAccountSummary::load($account, $client);
+        }
+        return resultJson(1, '', [
+            'html' => \think\facade\View::fetch('common/netease_level', ['details' => $details]),
+            'signature' => $details['signature'] ?? '',
+        ]);
     }
 
     private function getQrimg()

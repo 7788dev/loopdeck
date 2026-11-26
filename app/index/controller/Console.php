@@ -9,7 +9,7 @@ use app\index\model\Users;
 use app\index\model\Accounts;
 use app\service\BilibiliExperienceSummary;
 use app\service\BilibiliTaskExecutor;
-
+use app\service\NeteaseAccountSummary;
 use app\service\NeteaseDakaProgress;
 use app\service\QrcodeUpload;
 use app\service\SiteStatistics;
@@ -332,12 +332,6 @@ class Console
         }
     }
 
-    /**
-     * 组装网易云账号详情页数据。原先模板里 {php} 块会实例化模型、在 foreach
-     * 内逐条 getJobInfo（N+1）并同步调用上游 getMusicUserInfo（30s 超时会拖住
-     * 整页），这里统一移到控制器：一次 select 建 job 映射，上游信息失败时页面
-     * 降级展示而不阻塞。
-     */
     private function neteaseInfo($account)
     {
         if (!$account) {
@@ -345,37 +339,11 @@ class Console
         }
 
         $a_data = safe_unserialize_array((string)$account['data']);
-        $userId = trim((string)($a_data['user_id'] ?? $account['user_id'] ?? ''));
+        $userId = (string)$account['user_id'];
         $timing = (string)($account['timing'] ?? '');
 
-        $details = [
-            'listenSongs' => 0,
-            'level_now' => 0,
-            'level_next' => 1,
-            'loginnum' => 0,
-            'listennum' => 0,
-        ];
-        $signature = '';
-        $infoAvailable = false;
-        if ($userId !== '' && (string)($a_data['csrf'] ?? '') !== '' && (string)($a_data['musicu'] ?? '') !== '') {
-            try {
-                $netease = new \netease\Netease($userId, (string)$a_data['csrf'], (string)$a_data['musicu']);
-                $info = $netease->getMusicUserInfo();
-                if (is_array($info)) {
-                    $infoAvailable = isset($info['listenSongs'], $info['level']);
-                    $details = [
-                        'listenSongs' => (int)($info['listenSongs'] ?? 0),
-                        'level_now' => (int)($info['level'] ?? 0),
-                        'level_next' => ((int)($info['level'] ?? 0)) + 1,
-                        'loginnum' => max(0, (int)($info['nextLoginCount'] ?? 0) - (int)($info['nowLoginCount'] ?? 0)),
-                        'listennum' => max(0, (int)($info['nextPlayCount'] ?? 0) - (int)($info['nowPlayCount'] ?? 0)),
-                    ];
-                    $signature = (string)($info['profile']['signature'] ?? '');
-                }
-            } catch (Throwable $exception) {
-                // 上游不可达时等级信息留空展示
-            }
-        }
+        $details = (int)$account['state'] === 1 && !empty($a_data['csrf']) && !empty($a_data['musicu'])
+            ? NeteaseAccountSummary::cached($account) : [];
 
         // 一次 select 建 job 映射，替代模板内每任务一条 getJobInfo
         $jobsByTask = [];
@@ -410,9 +378,9 @@ class Console
                 'nickname' => (string)($a_data['nickname'] ?? ''),
             ],
             "timing" => $timing,
-            "details" => $details,
-            "info_available" => $infoAvailable,
-            "signature" => $signature,
+            "details" => $details ?? [],
+            "profile_pending" => $details === null,
+            "signature" => $details['signature'] ?? '',
             "task_rows" => $taskRows,
         ]);
     }

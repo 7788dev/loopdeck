@@ -54,6 +54,39 @@ body.signin {
     vertical-align: middle;
 }
 
+/* 账号任务图标兼容已有任务表保存的 si 类名。 */
+.fa.si:before {
+    font-family: FontAwesome;
+    font-weight: normal;
+    font-style: normal;
+    display: inline-block;
+}
+.fa.si-badge:before { content: "\f0a3"; }
+.fa.si-camcorder:before { content: "\f03d"; }
+.fa.si-compass:before { content: "\f14e"; }
+.fa.si-diamond:before { content: "\f219"; }
+.fa.si-drawer:before { content: "\f01c"; }
+.fa.si-earphones:before { content: "\f025"; }
+.fa.si-fire:before { content: "\f06d"; }
+.fa.si-flag:before { content: "\f024"; }
+.fa.si-game-controller:before { content: "\f11b"; }
+.fa.si-graduation:before { content: "\f19d"; }
+.fa.si-heart:before { content: "\f004"; }
+.fa.si-music-tone-alt:before { content: "\f001"; }
+.fa.si-paper-plane:before { content: "\f1d8"; }
+.fa.si-present:before { content: "\f06b"; }
+.fa.si-rocket:before { content: "\f135"; }
+.fa.si-screen-desktop:before { content: "\f108"; }
+.fa.si-trophy:before { content: "\f091"; }
+
+.task-table td { white-space: nowrap; }
+.task-table tr.child td { white-space: normal; overflow-wrap: anywhere; }
+.ld-account-metrics {
+    display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; margin: 0;
+}
+.ld-account-metrics dt { font-weight: 500; }
+.ld-account-metrics dd { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
 /* 页签栏滚动区域 */
 .content-tabs .page-tabs-content a.menuTab {
     -webkit-user-select: none;
@@ -279,11 +312,6 @@ a:hover .ld-shortcut { border-color: #9ebfd9; background: #f7fafc; }
 .ld-home .ld-stat { background: #fff; border: 1px solid #e4e7ed; color: #4b5563; padding: 24px 16px; }
 .ld-home .ld-stat .num { color: #303133; font-size: 22px; margin-bottom: 8px; }
 .ld-home .btn-lg { padding: 10px 22px; font-size: 14px; }
-.ld-theme-card .ibox-content { padding: 22px; }
-.ld-theme-card h4 { font-size: 16px; margin: 0 0 10px; }
-.ld-theme-card p { min-height: 40px; line-height: 1.7; margin-bottom: 16px; }
-.ld-theme-card.is-selected { border-color: #9abbd9; }
-.ld-theme-card.is-selected .btn[disabled] { opacity: 1; color: #286ca8; border-color: #c9dcea; background: #f0f7fc; }
 @media (min-width: 768px) {
     body.fixed-sidebar .navbar-static-side { display: block; }
     body.fixed-sidebar.mini-navbar .navbar-static-side { overflow: visible; }
@@ -503,8 +531,8 @@ a:focus-visible, .navbar-top-links a:focus-visible {
     .epic-page .epic-actions { width: 100%; }
     .epic-page .epic-actions .btn { flex: 1 1 auto; }
     .epic-page .epic-skeleton-grid { grid-template-columns: 1fr; }
+    .epic-page .epic-card-col { width: 100%; }
     .epic-page .epic-card-title { min-height: 0; }
-    .epic-page .epic-card-meta { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .epic-page .epic-card, .epic-page .epic-loading-dot {

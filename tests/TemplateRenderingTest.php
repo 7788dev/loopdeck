@@ -27,7 +27,7 @@ $variables = [
     'redemption_max_batch' => app\service\RedemptionPlan::MAX_BATCH,
     'webTitle' => '测试', 'mail' => 'test@example.com', 'users' => [], 'list' => [], 'notice' => [], 'notices' => [],
     'timeCount' => 1, 'userCount' => 1, 'quota_used' => 0, 'user_count' => 1, 'account_count' => 0, 'job_count' => 0, 'execute_count' => 0,
-    'accounts' => [], 'daily_limit' => 10, 'task_rows' => [], 'timing' => '', 'signature' => '', 'info_warning' => '', 'info_available' => false, 'level_info' => null,
+    'accounts' => [], 'daily_limit' => 10, 'task_rows' => [], 'timing' => '', 'signature' => '', 'info_warning' => '', 'profile_pending' => false, 'level_info' => null,
 
     'agentrouter_form' => ['user_id' => '', 'nickname' => '', 'password_configured' => false],
     'agentrouter_info' => app\service\AgentRouterAccountInfo::present([], '', 'fixture-user'),
@@ -35,7 +35,7 @@ $variables = [
         'name' => '每日签到', 'description' => '重新登录并退出完成 AgentRouter 每日签到'],
     'data' => ['user_id' => '42', 'state' => 1, 'timing' => '', 'uid' => 1],
     'a_data' => ['user_id' => '42', 'mid' => '42', 'nickname' => '测试用户', 'avatar' => ''],
-    'details' => ['level_now' => 1, 'level_next' => 2, 'listenSongs' => 0, 'listennum' => 0, 'loginnum' => 0],
+    'details' => ['level_now' => 1, 'listenSongs' => 0, 'listennum' => 0, 'loginnum' => 0],
     'epic_enabled' => false, 'epic_next' => '', 'epic_stale' => false, 'epic_updated_at' => 0,
     'notification' => app\service\UserNotificationSettings::redact(app\service\UserNotificationSettings::defaults()),
     'notification_error' => '', 'email_available' => false, 'deliveries' => [], 'email_ready' => false, 'email_enabled' => false, 'email_password_configured' => false,
@@ -231,6 +231,19 @@ try {
         }
     };
 
+    foreach ([false, true] as $stale) {
+        $html = $render('index', 'console/epic/weeklyGame.html', array_replace($variables, ['epic_stale' => $stale]));
+        $document = new DOMDocument();
+        $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        $xpath = new DOMXPath($document);
+        functionalCheck($xpath->query('//*[@data-epic-loading and not(@hidden)]')->length === (int)$stale
+            && $xpath->query('//*[@data-epic-empty and not(@hidden)]')->length === (int)!$stale,
+            'An empty Epic snapshot displayed the wrong loading state');
+    }
+    $pending = $render('index', 'console/netease/info.html', array_replace($variables, ['profile_pending' => true]));
+    functionalCheck(str_contains($pending, 'data-netease-profile="42"') && str_contains($pending, 'data-netease-signature'),
+        'A cold account view did not mount its profile reader');
+    $renderedPages['populated/netease-profile-pending.html'] = $pending;
 
     $publicQr = $render('index', 'index/qrcode.html', array_replace($variables, [
         'name' => $payload, 'type' => 'qq', 'url' => 'https://pay.example/qr',

@@ -1,0 +1,15 @@
+{if condition="isset($details['listenSongs']) || isset($details['level_now'])"}
+<dl class="ld-account-metrics">
+    <dt>累计听歌</dt><dd>{if condition="isset($details['listenSongs'])"}{$details.listenSongs} 首{else /}暂未获取{/if}</dd>
+    <dt>当前等级</dt><dd>{if condition="isset($details['level_now'])"}LV {$details.level_now}{else /}暂未获取{/if}</dd>
+    {if condition="isset($details['level_now']) && $details['level_now'] lt 10"}
+    <dt>距离 LV {$details['level_now']+1}</dt>
+    <dd>{if condition="isset($details['listennum'])"}还需听歌 {$details.listennum} 首{else /}听歌进度暂未获取{/if}<br>
+        {if condition="isset($details['loginnum'])"}还需登录 {$details.loginnum} 天{else /}登录进度暂未获取{/if}</dd>
+    {elseif condition="isset($details['level_now']) && $details['level_now'] eq 10" /}
+    <dt>升级进度</dt><dd>已达满级</dd>
+    {/if}
+</dl>
+{else /}
+<p class="text-muted mb-0">暂时无法获取网易云等级信息，请稍后刷新。</p>
+{/if}

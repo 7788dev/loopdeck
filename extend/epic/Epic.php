@@ -133,12 +133,12 @@ class Epic
 
     private function fetchWeeklyFreeGames(): ?array
     {
-        $payload = $this->request('GET', self::CATALOG_URL, [
+        $payload = $this->curl('GET', self::CATALOG_URL, [
             'locale' => 'zh-CN',
             'country' => 'CN',
             'allowCountries' => 'CN',
         ]);
-        if (!is_array($payload)) {
+        if (!empty($payload['errors']) || !is_array($payload['data']['Catalog']['searchStore']['elements'] ?? null)) {
             return null;
         }
 

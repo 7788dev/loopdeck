@@ -29,7 +29,7 @@
         </div>
     </div>
 
-    <div class="epic-loading" data-epic-loading role="status" aria-live="polite" {if condition="count($list) gt 0"}hidden{/if}>
+    <div class="epic-loading" data-epic-loading role="status" aria-live="polite" {if condition="count($list) gt 0 || empty($epic_stale)"}hidden{/if}>
         <div class="epic-loading-head">
             <span class="epic-loading-dot" aria-hidden="true"></span>
             正在从 Epic 商店获取本周免费游戏，首次同步可能需要几秒…
@@ -62,7 +62,7 @@
         <div data-epic-list>
             {if condition="count($list) gt 0"}{include file="common/epic_games" /}{/if}
         </div>
-        <div class="epic-empty" data-epic-empty hidden>
+        <div class="epic-empty" data-epic-empty {if condition="count($list) gt 0 || !empty($epic_stale)"}hidden{/if}>
             <i class="fa fa-gamepad" aria-hidden="true"></i>
             <p>暂未获取到周免活动信息，请稍后再试。</p>
             <p class="text-muted epic-error-line" data-epic-error hidden></p>

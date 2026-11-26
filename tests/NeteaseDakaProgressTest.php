@@ -23,6 +23,16 @@ try {
     $check(NeteaseDakaProgress::describe('42', 0, $directory, $now) === '', 'A disabled job was presented as running');
     $check(!str_contains(NeteaseDakaProgress::describe('43', 1, $directory, $now), '144/300'),
         'Progress from another account was exposed');
+    $unread = $state;
+    unset($unread['actual_progress']);
+    file_put_contents($path, json_encode($unread));
+    $pending = NeteaseDakaProgress::describe('42', 1, $directory, $now);
+    $check(!str_contains($pending, '已确认') && str_contains($pending, '15:30'),
+        'A window opened before the first successful read displayed a confirmed zero');
+    file_put_contents($path, json_encode($unread + ['listen_songs_before' => 82000, 'listen_songs_after' => 82144]));
+    $pending = NeteaseDakaProgress::describe('42', 1, $directory, $now);
+    $check(str_contains($pending, '144/300') && str_contains($pending, '累计 82144 首'),
+        'Legacy progress with a large lifetime count lost its confirmed delta');
     file_put_contents($path, json_encode(array_replace($state, ['completed' => true, 'actual_progress' => 300])));
     $check(str_contains(NeteaseDakaProgress::describe('42', 1, $directory, $now), '今日已完成'), 'Completed progress was hidden');
     file_put_contents($path, json_encode(array_replace($state, ['sealed' => true])));

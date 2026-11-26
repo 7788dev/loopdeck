@@ -369,18 +369,27 @@ class Netease
 
     public function getMusicUserInfo()
     {
-        $musicInfo = $this->decodeBody($this->detail($this->userId));
-        $levelInfo = $this->decodeBody($this->level());
-        if (($levelInfo['code'] ?? 0) !== 200) {
-            return false;
+        // The lifetime counter and the level breakdown can fail independently.
+        try {
+            $detail = $this->decodeBody($this->detail($this->userId));
+        } catch (Throwable) {
+            $detail = [];
         }
-        foreach (['nextLoginCount', 'nowLoginCount', 'nextPlayCount', 'nowPlayCount'] as $key) {
-            $musicInfo[$key] = $levelInfo['data'][$key] ?? 0;
+        $musicInfo = (int)($detail['code'] ?? 0) === 200 ? $detail : [];
+        try {
+            $level = $this->decodeBody($this->level());
+        } catch (Throwable) {
+            $level = [];
         }
-        if (!isset($musicInfo['level'])) {
-            $musicInfo['level'] = $levelInfo['data']['level'] ?? 0;
+        if ((int)($level['code'] ?? 0) === 200 && is_array($level['data'] ?? null)) {
+            foreach (['nextLoginCount', 'nowLoginCount', 'nextPlayCount', 'nowPlayCount'] as $key) {
+                if (isset($level['data'][$key])) {
+                    $musicInfo[$key] = $level['data'][$key];
+                }
+            }
+            $musicInfo['level'] ??= $level['data']['level'] ?? null;
         }
-        return $musicInfo;
+        return $musicInfo ?: false;
     }
 
     public function login_work()

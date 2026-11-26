@@ -5,17 +5,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
-function accountScripts(platform) {
-    const source = fs.readFileSync(path.join(__dirname, `../app/index/view/console/${platform}/info.html`), 'utf8');
-    return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-        .map(match => match[1]).join('\n')
-        .replace(/\{(?:if\b[^}]*|else\b[^}]*|\/if)\}/g, '')
-        .replace(/\{(?:\$|:)[^}]*\}/g, '42');
-}
-
 // Keep one document and JavaScript global scope across page mounts, as PJAX does.
 // Namespace cleanup must retain unrelated document handlers.
-for (const order of [['netease', 'bilibili'], ['bilibili', 'netease']]) {
+function checkAccountSwitches(order, scripts) {
     let handlers = [];
     const requests = [];
     const document = {};
@@ -56,9 +48,9 @@ for (const order of [['netease', 'bilibili'], ['bilibili', 'netease']]) {
             attr: name => name === 'data-task-toggle' ? task : '42'};
         dispatch('change', target);
         assert.equal(requests.length, beforeMount, 'An unmounted account page still handles task switches');
-        vm.runInContext(accountScripts(platform), context);
+        vm.runInContext(scripts[platform], context);
         // Remounting a cached page must also leave exactly one handler.
-        vm.runInContext(accountScripts(platform), context);
+        vm.runInContext(scripts[platform], context);
         dispatch('change', target);
         assert.equal(requests.length, beforeMount + 1,
             `${order.join(' -> ')}: one task switch submitted more than one request`);
@@ -67,11 +59,11 @@ for (const order of [['netease', 'bilibili'], ['bilibili', 'netease']]) {
     }
     assert.equal(unrelated, 8, 'Account cleanup removed unrelated document events');
 }
-console.log('Cross-platform account page mount, disposal and remount interactions passed');
 
 // Full responses originally ran the page scripts outside the PJAX container.
 // Replay only scripts that actually entered the container's history snapshot.
 module.exports.rendered = function (pages) {
+    const scripts = {};
     const inlineScripts = html => [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
         .filter(match => !/\bsrc=|\btype=["'](?:application\/json|text\/template)/i.test(match[1]))
         .map(match => match[2]);
@@ -80,6 +72,7 @@ module.exports.rendered = function (pages) {
         assert.ok(html, `Missing rendered ${platform} account fixture`);
         const script = inlineScripts(html).find(source => source.includes('function ajax_set_zt'));
         assert.ok(script, `Missing rendered ${platform} task handlers`);
+        scripts[platform] = script;
         let handlers = [];
         const requests = [];
         const body = {children: []};
@@ -157,5 +150,7 @@ module.exports.rendered = function (pages) {
             assert.equal(requests.at(-1).url, `/index/ajax/${platform}/set`);
         }
     }
-    console.log('Rendered direct-entry account history restoration passed');
+    checkAccountSwitches(['netease', 'bilibili'], scripts);
+    checkAccountSwitches(['bilibili', 'netease'], scripts);
+    console.log('Rendered account switching, disposal and history restoration passed');
 };

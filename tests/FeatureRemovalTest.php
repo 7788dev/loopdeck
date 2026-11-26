@@ -23,6 +23,10 @@ function removalCheck(bool $condition, string $message): void
 }
 
 $root = dirname(__DIR__);
+removalCheck(!is_dir($root . '/public/static/tubiao/fontawesome-free-5.15.4-web'),
+    'The unused legacy icon package is present in the public tree');
+removalCheck(is_file($root . '/public/static/ruoyi/fonts/fontawesome-webfont.woff2'),
+    'The RuoYi icon font is missing');
 $cache = sys_get_temp_dir() . '/loopdeck-removal-test-' . bin2hex(random_bytes(6)) . '/';
 $app->setRuntimePath($cache);
 set_exception_handler(static function (Throwable $error): void {

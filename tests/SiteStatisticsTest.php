@@ -40,7 +40,7 @@ $offset = 0;
 fixtureTable('accounts', 'id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER, zid INTEGER DEFAULT 1, type TEXT,
     user_id TEXT, state INTEGER DEFAULT 1, timing TEXT, cooling INTEGER DEFAULT 0, addtime TEXT, data TEXT');
 fixtureTable('jobs', 'id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER, zid INTEGER DEFAULT 1, type TEXT, user_id TEXT,
-    do TEXT, state INTEGER, nextExecute INTEGER, lastExecute TEXT, data TEXT');
+    do TEXT COLLATE NOCASE, state INTEGER, nextExecute INTEGER, lastExecute TEXT, data TEXT, UNIQUE (uid, type, user_id, do)');
 fixtureTable('info', 'sysid INTEGER PRIMARY KEY, times INTEGER DEFAULT 0, last TEXT');
 fixtureTable('notice', 'id INTEGER PRIMARY KEY AUTOINCREMENT, zid INTEGER DEFAULT 1, type INTEGER, sort INTEGER DEFAULT 0,
     title TEXT, content TEXT, addtime TEXT');
@@ -141,5 +141,9 @@ statisticsCheck(count(array_filter($warm, static fn(string $sql): bool => str_co
     'Reopening a configured account read each job separately');
 statisticsCheck(!array_filter($warm, static fn(string $sql): bool => str_contains($sql, 'qa_accounts') || str_starts_with($sql, 'INSERT')),
     'Reopening an account recalculated a schedule or rewrote existing tasks');
+Db::name('jobs')->where('uid', 1)->where('do', 'fixture_1')->update(['do' => 'FIXTURE_1', 'state' => 0]);
+Jobs::refreshJob('netease', '1001', 1);
+statisticsCheck((int)Db::name('jobs')->where('uid', 1)->where('do', 'fixture_1')->value('state') === 0,
+    'Task sync replaced a disabled job whose name already matched under the database collation');
 
 echo "Site statistics cache, builtin catalog and account job batching tests passed\n";

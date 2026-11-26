@@ -29,6 +29,10 @@ try {
     $pending = NeteaseDakaProgress::describe('42', 1, $directory, $now);
     $check(!str_contains($pending, '已确认') && str_contains($pending, '15:30'),
         'A window opened before the first successful read displayed a confirmed zero');
+    file_put_contents($path, json_encode(array_replace($unread, ['completed' => true])));
+    $unverified = NeteaseDakaProgress::describe('42', 1, $directory, $now);
+    $check(str_contains($unverified, '本轮已结束') && !str_contains($unverified, '今日已完成'),
+        'An old completion flag without counters was displayed as confirmed success');
     file_put_contents($path, json_encode($unread + ['listen_songs_before' => 82000, 'listen_songs_after' => 82144]));
     $pending = NeteaseDakaProgress::describe('42', 1, $directory, $now);
     $check(str_contains($pending, '144/300') && str_contains($pending, '累计 82144 首'),

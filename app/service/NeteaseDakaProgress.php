@@ -43,16 +43,17 @@ final class NeteaseDakaProgress
         if ($progress === null && is_numeric($observed) && is_numeric($baseline)) {
             $progress = (int)$observed - (int)$baseline;
         }
-        $message = is_numeric($progress)
-            ? '已确认 ' . min($target, max(0, (int)$progress)) . '/' . $target . ' 首'
+        $confirmed = is_numeric($progress) ? min($target, max(0, (int)$progress)) : null;
+        $message = $confirmed !== null
+            ? '已确认 ' . $confirmed . '/' . $target . ' 首'
             : '尚未取得本轮听歌计数';
         if (is_numeric($observed)) {
             $message .= '（累计 ' . (int)$observed . ' 首）';
         }
-        if (!empty($latest['completed'])) {
+        if (!empty($latest['completed']) && $confirmed === $target) {
             return $message . '，今日已完成';
         }
-        if (!empty($latest['sealed'])) {
+        if (!empty($latest['sealed']) || !empty($latest['completed'])) {
             return $message . '，本轮已结束，请查看最终日志';
         }
         $deadline = (int)($latest['deadline_at'] ?? 0);

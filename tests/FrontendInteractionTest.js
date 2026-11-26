@@ -358,17 +358,43 @@ console.log('Sidebar navigation state and responsive boundaries passed');
 (async function updaterProgressInteractions() {
     const elements = new Map();
     const timers = new Map();
+    const intervals = new Map();
+    const pageEvents = new Map();
     let id = 0, attached = true, requests = [];
     const element = name => {
-        if (!elements.has(name)) elements.set(name, {textContent: '', className: '', style: {}, hidden: false,
-            addEventListener(event, handler) {this[event] = handler;}, removeEventListener(event) {delete this[event];}});
+        if (!elements.has(name)) {
+            const node = {
+                textContent: '', hidden: false, className: name === '#updater-check-icon' ? 'fa fa-refresh' : '',
+                addEventListener(event, handler) {this[event] = handler;},
+                removeEventListener(event) {delete this[event];},
+            };
+            node.classList = {toggle(token, enabled) {
+                const classes = new Set(node.className.split(/\s+/).filter(Boolean));
+                if (enabled) classes.add(token);
+                else classes.delete(token);
+                node.className = [...classes].join(' ');
+            }};
+            elements.set(name, node);
+        }
         return elements.get(name);
     };
     const panel = {querySelector: selector => element(selector)};
-    const window = {};
-    const context = vm.createContext({window, document: {body: {contains: () => attached}}, Date, Math, String,
+    const window = {jQuery: () => ({
+        one(name, fn) {pageEvents.set(name, fn);},
+        off(name, fn) {if (pageEvents.get(name) === fn) pageEvents.delete(name);},
+    })};
+    const document = new EventTarget();
+    document.body = {contains: () => attached};
+    document.hidden = true;
+    const visibility = hidden => {
+        document.hidden = hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const context = vm.createContext({window, document, Date, Math, String,
         Number, AbortController, setTimeout: (fn, delay) => {timers.set(++id, {fn, delay}); return id;},
-        clearTimeout: timer => timers.delete(timer), setInterval: () => ++id, clearInterval() {},
+        clearTimeout: timer => timers.delete(timer),
+        setInterval: (fn, delay) => {intervals.set(++id, {fn, delay}); return id;},
+        clearInterval: timer => intervals.delete(timer),
         fetch: (url, options) => new Promise((resolve, reject) => requests.push({url, options, resolve, reject}))});
     vm.runInContext(read('public/static/js/updater-progress.js'), context);
     const settle = async () => {for (let i = 0; i < 12; i++) await Promise.resolve();};
@@ -380,16 +406,37 @@ console.log('Sidebar navigation state and responsive boundaries passed');
     const state = {current_version: '1.2.13', checked_at: 'old', status: 'up_to_date',
         manual_check_available: true, cooldown_seconds: 35};
     const stop = window.LoopDeckUpdater.mount(panel, state, '/check', '/status');
+    assert.equal(timers.size + intervals.size, 0, 'A background entry started polling or ticking');
+    visibility(false);
+    runTimer(0);
+    const oldRead = requests.shift();
+    visibility(true);
+    assert.equal(oldRead.options.signal.aborted, true);
+    visibility(false);
     runTimer(0);
     requests.shift().resolve({ok: true, json: async () => ({code: 1, data: state})});
     await settle();
+    oldRead.resolve({ok: true, json: async () => ({code: 1, data: {...state, current_version: 'old'}})});
+    await settle();
+    assert.equal(element('#updater-current').textContent, 'v1.2.13', 'A late read replaced the visible snapshot');
+    assert.equal(timers.size, 1, 'A superseded read scheduled another poll');
+    assert.equal(intervals.size, 0, 'An idle panel rewrote the status every second');
+    runTimer(10000);
+    const superseded = requests.shift();
     element('#updater-check-button').click();
+    assert.equal(superseded.options.signal.aborted, true, 'The manual check overlapped its previous status read');
     assert.equal(element('#updater-button-label').textContent, '正在提交…');
     assert.equal(element('#updater-check-button').disabled, true);
     element('#updater-check-button').click();
     assert.equal(requests.length, 1, 'Repeated clicks posted duplicate requests');
-    requests.shift().resolve({ok: true, json: async () => ({code: 1})});
+    const submission = requests.shift();
+    visibility(true);
+    assert.equal(submission.options.signal.aborted, false, 'Hiding the page cancelled a user-requested check');
+    superseded.reject(new Error('aborted'));
+    submission.resolve({ok: true, json: async () => ({code: 1})});
     await settle();
+    assert.equal(timers.size + intervals.size, 0, 'The completed background check started another timer');
+    visibility(false);
     assert.match(element('#updater-live-detail').textContent, /35 秒/);
     runTimer(0);
     requests.shift().resolve({ok: true, json: async () => ({code: 1, data: {...state, status: 'checking',
@@ -397,6 +444,10 @@ console.log('Sidebar navigation state and responsive boundaries passed');
     await settle();
     assert.match(element('#updater-live-detail').textContent, /2\/5/);
     assert.equal(element('#updater-status').textContent, '检查版本');
+    assert.match(element('#updater-check-icon').className, /\bfa-refresh\b/);
+    assert.match(element('#updater-check-icon').className, /\bfa-spin\b/);
+    assert.equal(element('#updater-activity-track').hidden, false);
+    assert.equal(intervals.size, 1, 'A visible active check lost its elapsed time clock');
     runTimer(1000);
     requests.shift().reject(new Error('restart'));
     await settle();
@@ -407,9 +458,18 @@ console.log('Sidebar navigation state and responsive boundaries passed');
     await settle();
     assert.equal(element('#updater-current').textContent, 'v1.2.14');
     assert.equal(element('#updater-status').textContent, '更新完成');
+    assert.doesNotMatch(element('#updater-check-icon').className, /\bfa-spin\b/);
+    assert.equal(element('#updater-activity-track').hidden, true);
     assert.equal(element('#updater-check-button').disabled, false);
     assert.equal(element('#updater-result').textContent, '<img onerror=alert(1)>');
-    attached = false; stop();
-    assert.equal(timers.size, 0, 'Leaving the page retained polling timers');
+    assert.equal(intervals.size, 0, 'The clock continued after the terminal status');
+    runTimer(10000);
+    const leaving = requests.shift();
+    pageEvents.get('pjax:beforeReplace.ldUpdater')();
+    assert.equal(leaving.options.signal.aborted, true, 'Leaving the page kept its last status read alive');
+    leaving.reject(new Error('aborted'));
+    await settle();
+    attached = false; visibility(true); visibility(false); stop();
+    assert.equal(pageEvents.size + timers.size + intervals.size, 0, 'Leaving the page retained handlers or timers');
     console.log('Updater live progress and reconnection interactions passed');
 })().catch(error => {console.error(error); process.exitCode = 1;});

@@ -1,5 +1,7 @@
 (function (global) {
     'use strict';
+    // PJAX can execute this asset again while the old mount still owns a read.
+    if (global.LoopDeckUpdater) global.LoopDeckUpdater.mount(null);
     var stopPrevious = null;
     var phases = {starting: '准备检查', versions: '检查版本', mirrors: '选择镜像来源', pull: '下载镜像',
         verify: '校验镜像', restart: '重启应用', health: '检查应用健康', rollback: '恢复原版本'};
@@ -9,11 +11,16 @@
     function mount(panel, initial, checkUrl, statusUrl) {
         if (stopPrevious) stopPrevious();
         if (!panel) return;
-        var state = initial, stopped = false, timer, ticker, requestController;
+        var state = initial, stopped = false, timer, ticker = null, requestController = null;
         var posting = false, optimistic = false, failures = 0, received = Date.now(), checkedBefore;
         var button = panel.querySelector('#updater-check-button');
+        var pageEvents = global.jQuery && global.jQuery(document);
         function el(id) { return panel.querySelector('#updater-' + id); }
-        function text(id, value) { el(id).textContent = value == null ? '' : String(value); }
+        function text(id, value) {
+            var node = el(id);
+            var next = value == null ? '' : String(value);
+            if (node.textContent !== next) node.textContent = next;
+        }
         function active() { return !stopped && document.body.contains(panel); }
         function busy() { return posting || optimistic || !!state.check_requested_at || state.status === 'checking'; }
         function time(value) {
@@ -21,22 +28,30 @@
             var date = new Date(value);
             return isNaN(date.getTime()) ? value : date.toLocaleString();
         }
+        function setClockRunning(running) {
+            if (running && ticker === null) ticker = setInterval(render, 1000);
+            if (!running && ticker !== null) {
+                clearInterval(ticker);
+                ticker = null;
+            }
+        }
         function render() {
             if (!active()) return stop();
+            if (document.hidden) return;
             var seconds = Math.floor((Date.now() - received) / 1000);
             var cooldown = Math.max(0, Number(state.cooldown_seconds || 0) - seconds);
             var checking = state.status === 'checking';
             var pending = optimistic || !!state.check_requested_at;
+            var working = busy();
             var title = posting ? '正在提交检查请求' : checking ? (phases[state.phase] || '正在检查更新')
                 : pending ? (cooldown ? '等待检查冷却' : '等待更新器响应') : (results[state.status] || '等待检查');
             text('live-title', title);
             text('status', title);
-            text('button-label', posting ? '正在提交…' : busy() ? '检查进行中…' : '立即检查');
-            button.disabled = busy() || !state.manual_check_available;
-            el('check-icon').className = 'fa fa-sync-alt me-1' + (busy() ? ' fa-spin' : '');
-            el('activity').className = 'progress-bar bg-info' + (busy() ? ' progress-bar-striped progress-bar-animated' : '');
-            el('activity').style.width = '100%';
-            el('activity-track').hidden = !busy();
+            text('button-label', posting ? '正在提交…' : working ? '检查进行中…' : '立即检查');
+            button.disabled = working || !state.manual_check_available;
+            el('check-icon').classList.toggle('fa-spin', working);
+            el('activity-track').classList.toggle('active', working);
+            el('activity-track').hidden = !working;
             var detail = state.message || '检查过程会实时显示，无需刷新页面。';
             if (posting) detail = '正在通知更新器，请稍候。';
             else if (checking) {
@@ -53,6 +68,7 @@
             }
             el('warning').hidden = !warning;
             text('warning', warning);
+            setClockRunning(checking || (pending && cooldown > 0));
         }
         function apply(next) {
             state = next;
@@ -69,9 +85,7 @@
             text('connection', '实时连接正常 · ' + new Date().toLocaleTimeString());
             render();
         }
-        function request(url) {
-            requestController = new AbortController();
-            var controller = requestController;
+        function request(url, controller) {
             var timeout = setTimeout(function () { controller.abort(); }, 8000);
             return fetch(url, {method: 'POST', credentials: 'same-origin', cache: 'no-store',
                 headers: {'X-Requested-With': 'XMLHttpRequest'}, signal: controller.signal})
@@ -80,28 +94,44 @@
                     return response.json();
                 }).finally(function () { clearTimeout(timeout); });
         }
+        function cancelRequest() {
+            var controller = requestController;
+            requestController = null;
+            if (controller) controller.abort();
+        }
+        function schedulePoll(delay) {
+            clearTimeout(timer);
+            if (active() && !document.hidden && !requestController) timer = setTimeout(poll, delay);
+        }
         function poll() {
             if (!active()) return stop();
-            request(statusUrl).then(function (response) {
-                if (!active()) return;
+            if (document.hidden || requestController) return;
+            var controller = new AbortController();
+            requestController = controller;
+            request(statusUrl, controller).then(function (response) {
+                if (requestController !== controller || !active()) return;
                 if (response.code !== 1 || !response.data) throw new Error('状态不可用');
                 apply(response.data);
             }).catch(function () {
-                if (!active()) return;
+                if (requestController !== controller || !active()) return;
                 failures++;
                 text('connection', '暂时无法连接，正在自动重连（' + failures + ' 次）。更新重启期间可能短暂断开，无需重复提交。');
             }).finally(function () {
-                if (active() && !posting) timer = setTimeout(poll, failures ? Math.min(10000, failures * 2000) : busy() ? 1000 : 10000);
+                if (requestController !== controller) return;
+                requestController = null;
+                schedulePoll(failures ? Math.min(10000, failures * 2000) : busy() ? 1000 : 10000);
             });
         }
         function check() {
-            if (busy() || !state.manual_check_available) return;
+            if (!active() || document.hidden || busy() || !state.manual_check_available) return;
             clearTimeout(timer);
-            if (requestController) requestController.abort();
+            cancelRequest();
             posting = true;
             checkedBefore = state.checked_at;
             render();
-            request(checkUrl).then(function (response) {
+            var controller = new AbortController();
+            requestController = controller;
+            request(checkUrl, controller).then(function (response) {
                 if (!active()) return;
                 optimistic = response.code === 1;
                 if (!optimistic) text('connection', response.message || '检查请求未被接受，请稍后重试。');
@@ -109,24 +139,43 @@
                 if (!active()) return;
                 text('connection', '提交响应暂未收到，正在查询是否已受理；请勿连续点击。');
             }).finally(function () {
+                if (requestController !== controller) return;
+                requestController = null;
                 posting = false;
                 render();
-                clearTimeout(timer);
-                if (active()) timer = setTimeout(poll, 0);
+                schedulePoll(0);
             });
         }
+        function visibilityChanged() {
+            if (!active()) return stop();
+            if (document.hidden) {
+                clearTimeout(timer);
+                setClockRunning(false);
+                // A submitted manual check belongs to the updater even if the
+                // user switches tabs. Only a status read can be superseded.
+                if (!posting) cancelRequest();
+            } else {
+                render();
+                schedulePoll(0);
+            }
+        }
         function stop() {
+            if (stopped) return;
             stopped = true;
             clearTimeout(timer);
-            clearInterval(ticker);
-            if (requestController) requestController.abort();
+            setClockRunning(false);
+            cancelRequest();
+            document.removeEventListener('visibilitychange', visibilityChanged);
+            if (pageEvents) pageEvents.off('pjax:beforeReplace.ldUpdater', stop);
             button.removeEventListener('click', check);
+            if (stopPrevious === stop) stopPrevious = null;
         }
         stopPrevious = stop;
         button.addEventListener('click', check);
+        document.addEventListener('visibilitychange', visibilityChanged);
+        if (pageEvents) pageEvents.one('pjax:beforeReplace.ldUpdater', stop);
         render();
-        ticker = setInterval(render, 1000);
-        timer = setTimeout(poll, 0);
+        schedulePoll(0);
         return stop;
     }
     global.LoopDeckUpdater = {mount: mount};

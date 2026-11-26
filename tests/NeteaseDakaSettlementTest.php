@@ -238,6 +238,25 @@ try {
     $lastResult = $endOfDay->daka_new();
     settlementCheck($lastResult['code'] !== 200 && $lastResult['data']['retry_after_seconds'] === 0, 'An unfinished day scheduled a retry with the next day\'s baseline');
 
+    // Reopen a verification-only day around the reported lifetime counts.
+    // Each worker only observes the new official counter.
+    foreach ([50000, 82000] as $baseline) {
+        $directory = $newDirectory();
+        $dailyFile = $directory . '/' . hash('sha256', '1') . '.daily.json';
+        file_put_contents($dailyFile, json_encode([
+            'date' => date('Y-m-d', $morning), 'window_started_at' => $morning,
+            'listen_songs_baseline' => $baseline, 'listen_songs_observed' => $baseline, 'attempts' => 1,
+        ], JSON_THROW_ON_ERROR));
+        foreach ([299, 300] as $index => $delta) {
+            $reader = new SettlementProbe($directory, $morning + 60 * ($index + 1), ['daka_max_batches_per_day' => 1]);
+            $reader->counterResponse = ['code' => 200, 'listenSongs' => (string)($baseline + $delta)];
+            $result = $reader->daka_new();
+            settlementCheck($reader->batches === [] && $result['data']['daily_confirmed'] === $delta
+                && ($result['code'] === 200) === ($delta === 300),
+                "Read-only confirmation was incorrect for lifetime baseline {$baseline} and increase {$delta}");
+        }
+    }
+
     echo "Netease delayed settlement tests passed\n";
 } finally {
     foreach ($directories as $directory) {

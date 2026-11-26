@@ -49,8 +49,8 @@
                             <strong id="updater-live-title" role="status" aria-live="polite">{$message}</strong>
                             <span id="updater-elapsed" class="text-muted" style="margin-left: 10px;"></span>
                         </div>
-                        <div id="updater-activity-track" class="progress" style="height: 6px; margin: 15px 0;" aria-hidden="true">
-                            <div id="updater-activity" class="progress-bar progress-bar-info" style="width: 0"></div>
+                        <div id="updater-activity-track" class="progress progress-striped" style="height: 6px; margin: 15px 0;" aria-hidden="true" {if condition="$status neq 'checking' && !$check_requested_at"}hidden{/if}>
+                            <div id="updater-activity" class="progress-bar progress-bar-info" style="width: 100%"></div>
                         </div>
                         <p id="updater-live-detail" class="text-muted" style="margin-bottom: 8px;">
                             {if condition="$check_requested_at"}已提交检查请求，等待更新器处理。

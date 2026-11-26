@@ -401,6 +401,9 @@ a:focus-visible, .navbar-top-links a:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    #updater-check-icon.fa-spin, #updater-activity-track.active .progress-bar {
+        animation: none;
+    }
     .signinpanel, .btn, .ld-shortcut, .ld-stat-card, .ld-qr-box {
         animation: none !important;
         transition: none !important;

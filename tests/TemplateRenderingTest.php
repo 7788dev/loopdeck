@@ -33,6 +33,11 @@ $variables = [
     'agentrouter_info' => app\service\AgentRouterAccountInfo::present([], '', 'fixture-user'),
     'agentrouter_state' => 1, 'agentrouter_job' => ['enabled' => false, 'available' => true, 'last' => '尚未执行', 'next' => '',
         'name' => '每日签到', 'description' => '重新登录并退出完成 AgentRouter 每日签到'],
+    'anyrouter_form' => ['user_id' => '', 'nickname' => '', 'token_configured' => false],
+    'anyrouter_info' => app\service\AnyRouterAccountInfo::present([], '', 'fixture-user'),
+    'anyrouter_state' => 1, 'anyrouter_job' => ['enabled' => false, 'available' => true, 'last' => '尚未执行', 'next' => '',
+        'name' => '每日签到', 'description' => '使用访问令牌完成 AnyRouter 每日签到'],
+    'anyrouter_proxy_label' => '平台代理',
     'data' => ['user_id' => '42', 'state' => 1, 'timing' => '', 'uid' => 1],
     'a_data' => ['user_id' => '42', 'mid' => '42', 'nickname' => '测试用户', 'avatar' => ''],
     'details' => ['level_now' => 1, 'listenSongs' => 0, 'listennum' => 0, 'loginnum' => 0],
@@ -97,7 +102,7 @@ try {
         'user_id' => '42'];
     foreach ([''] as $themePath) {
     $populatedViewPath = $root . '/app/index/view/' . $themePath;
-    foreach (['netease', 'bilibili', 'agentrouter', 'qrcode'] as $platform) {
+    foreach (['netease', 'bilibili', 'agentrouter', 'anyrouter', 'qrcode'] as $platform) {
         foreach ($platform === 'qrcode' ? ['list'] : ['list', 'info'] as $page) {
             $relative = 'console/' . $platform . '/' . $page . '.html';
             $engine = new think\Template($templateConfig($populatedViewPath));
@@ -119,8 +124,16 @@ try {
                         'agentrouter_info' => app\service\AgentRouterAccountInfo::present(['nickname' => '站点昵称', 'username' => 'fixture-user',
                             'quota' => 62500000.0, 'used_quota' => 1750000.0, 'quota_per_unit' => 500000.0,
                             'display_in_currency' => true, 'request_count' => 321, 'group' => 'default'], '日常使用', 'fixture-user'),
-                        'agentrouter_job' => ['enabled' => true, 'available' => true, 'last' => '2026-11-16 09:00:00', 'next' => '2026-11-17 09:00:00',
-                            'name' => '每日签到', 'description' => '重新登录并退出完成 AgentRouter 每日签到'],
+                        'agentrouter_state' => 1,
+                        'timing' => '09:00'];
+                }
+                if ($platform === 'anyrouter') {
+                    $populated += ['anyrouter_form' => ['user_id' => 'fixture-user', 'nickname' => 'AnyRouter 测试账号',
+                        'token_configured' => true],
+                        'anyrouter_info' => app\service\AnyRouterAccountInfo::present(['nickname' => '站点昵称', 'username' => 'fixture-user',
+                            'quota' => 62500000.0, 'used_quota' => 1750000.0, 'quota_per_unit' => 500000.0,
+                            'display_in_currency' => true, 'request_count' => 321, 'group' => 'default'], '日常使用', 'fixture-user'),
+                        'anyrouter_state' => 1, 'anyrouter_proxy_label' => '平台代理',
                         'timing' => '09:00'];
                 }
                 $engine->fetch($populatedViewPath . $relative, array_replace($variables, $populated));

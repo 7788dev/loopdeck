@@ -1,0 +1,30 @@
+{extend name="common/layout"/}
+{block name="head"}{include file="console/head" /}{/block}
+{block name="main"}
+<div class="wrapper wrapper-content animated fadeInUp">
+    <div class="row"><div class="col-md-6">
+        <div class="ibox float-e-margins">
+            <div class="ibox-title"><h5>{if condition="empty($anyrouter_form.user_id)"}添加账号{else /}更新账号{/if} - AnyRouter</h5></div>
+            <div class="ibox-content">
+                <p class="text-muted">绑定后设置签到时间，系统会通过所选代理使用访问令牌完成每日签到。</p>
+                {include file="console/anyrouter/form" /}
+            </div>
+        </div>
+    </div><div class="col-md-6">
+        <div class="ibox float-e-margins">
+            <div class="ibox-title"><h5>获取访问令牌</h5></div>
+            <div class="ibox-content">
+                <ol>
+                    <li>打开 <a href="https://anyrouter.top" target="_blank" rel="noopener noreferrer">AnyRouter</a> 并登录。</li>
+                    <li>在账号设置或个人资料页创建个人访问令牌（<code>access_token</code>，通常以 <code>nap_</code> 开头）。</li>
+                    <li>将令牌填入上方表单，选择「平台代理 / 自有代理」，点击「验证并添加」。</li>
+                </ol>
+                <p class="text-muted m-b-none">保存验证只读取账号资料，不会提交签到。AnyRouter 的签到由每日任务单独执行，每日最多提交一次签到请求。</p>
+            </div>
+        </div>
+    </div></div>
+</div>
+{/block}
+{block name="foot"}
+<script src="/static/js/anyrouter.js?v={:app_version()}"></script>
+{/block}

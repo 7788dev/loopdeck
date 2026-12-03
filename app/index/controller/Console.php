@@ -65,6 +65,75 @@ class Console
     }
 
 
+    public function anyrouter($act = '', $user_id = '')
+    {
+        $uid = (int)Session::get('user.uid');
+        if ($act === 'list') {
+            $rows = [];
+            foreach (Accounts::getMyList('anyrouter') as $account) {
+                $payload = safe_unserialize_array((string)$account['data']);
+                $profile = \app\service\AnyRouterAccountInfo::present((array)($payload['profile'] ?? []),
+                    \app\service\AnyRouterAccountInfo::remark($payload), (string)$account['user_id']);
+                $rows[] = ['user_id' => (string)$account['user_id'], 'state' => (int)$account['state'],
+                    'nickname' => $profile['nickname'], 'avatar' => $profile['avatar'],
+                    'addtime' => (string)$account['addtime'],
+                    'timing' => (string)($account['timing'] ?? '')];
+            }
+            return view('console/anyrouter/list', ['list' => $rows]);
+        }
+        if ($act === 'add') {
+            return view('console/anyrouter/add', ['anyrouter_form' => [
+                'user_id' => '', 'nickname' => '', 'token_configured' => false,
+                'proxy_mode' => 'platform', 'proxy_configured' => false,
+            ]]);
+        }
+        if (!in_array($act, ['info', 'update'], true)) {
+            return response('页面不存在', 404);
+        }
+        // Matched path segments retain URL escapes; GET and ?s= values have
+        // already been decoded by PHP. Decode only the former, exactly once.
+        $request = request();
+        $query = [];
+        parse_str((string)$request->server('QUERY_STRING', ''), $query);
+        if ($request->route('user_id', null) !== null && !array_key_exists('s', $query)) {
+            $user_id = rawurldecode((string)$user_id);
+        }
+        $account = Accounts::findByUserId('anyrouter', (string)$user_id);
+        if (!$account) {
+            return view('common/alert', ['msg' => '账号不存在或无权查看', 'url' => '/index/console/anyrouter/list']);
+        }
+        $payload = safe_unserialize_array((string)$account['data']);
+        if ($act === 'update') {
+            return view('console/anyrouter/add', ['anyrouter_form' => [
+                'user_id' => (string)$user_id, 'nickname' => \app\service\AnyRouterAccountInfo::remark($payload),
+                'token_configured' => !empty($payload['access_token']),
+                'proxy_mode' => $payload['proxy_mode'] ?? 'platform',
+                'proxy_configured' => !empty($payload['proxy_url']),
+            ]]);
+        }
+        Jobs::refreshJob('anyrouter', (string)$user_id, $uid);
+        $task = Tasks::where('type', 'anyrouter')->where('execute_name', 'sign_in')->find();
+        $job = Jobs::getJobInfo('anyrouter', (string)$user_id, 'sign_in', $uid);
+        // The check-in POST belongs to the scheduler; a page visit only shows
+        // the profile captured by the last successful bind or run.
+        $profile = (array)($payload['profile'] ?? []);
+        $warning = (int)$account['state'] === 1 ? '' : '访问令牌已失效，请更新账号令牌。';
+        return view('console/anyrouter/info', [
+            'anyrouter_info' => \app\service\AnyRouterAccountInfo::present($profile,
+                \app\service\AnyRouterAccountInfo::remark($payload), (string)$user_id),
+            'info_warning' => $warning,
+            'anyrouter_state' => (int)$account['state'], 'timing' => (string)($account['timing'] ?? ''),
+            'anyrouter_proxy_label' => ($payload['proxy_mode'] ?? '') === 'custom' ? '自有代理' : '平台代理',
+            'anyrouter_job' => ['enabled' => $job && (int)$job['state'] === 1,
+                'available' => $task && (int)$task['state'] === 1,
+                'name' => $task ? (string)$task['name'] : '每日签到',
+                'description' => $task ? (string)$task['describe'] : '使用访问令牌完成 AnyRouter 每日签到',
+                'last' => $job && $job['lastExecute'] ? (string)$job['lastExecute'] : '尚未执行',
+                'next' => $job && (int)$job['state'] === 1 && (int)$job['nextExecute'] > 0
+                    ? date('Y-m-d H:i:s', (int)$job['nextExecute']) : ''],
+        ]);
+    }
+
     public function agentrouter($act = '', $user_id = '')
     {
         $uid = (int)Session::get('user.uid');

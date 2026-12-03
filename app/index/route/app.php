@@ -18,6 +18,7 @@ Route::group('console', function () {
     Route::rule('bilibili/[:act]/[:mid]', 'console/bilibili');
 
     Route::rule('agentrouter/[:act]/[:user_id]', 'console/agentrouter')->pattern(['user_id' => '[^/]+']);
+    Route::rule('anyrouter/[:act]/[:user_id]', 'console/anyrouter')->pattern(['user_id' => '[^/]+']);
     Route::rule('epic/act/[:act]', 'console/epic');
     Route::rule('user/[:act]', 'console/user');
     Route::rule('shop/[:act]', 'console/shop');
@@ -42,6 +43,7 @@ Route::group('ajax', function () {
     Route::rule('bilibili/[:act]', 'bilibili/handle');
 
     Route::post('agentrouter/[:act]', 'agentrouter/handle');
+    Route::post('anyrouter/[:act]', 'anyrouter/handle');
     Route::rule('epic/act/[:act]', 'ajax/epic');
     Route::rule('qrcode/[:act]', 'ajax/qrcode');
 

@@ -31,6 +31,16 @@
 - 合伙人每日评分按 [ncmp 上游协议](https://github.com/ACAne0320/ncmp/tree/0517539fa44d226a3b9cf7d6a68683f08aaa2ba3/src/core) 使用 `interface.music.163.com` 获取任务和 WEAPI 加密提交，保留原评分星数设置，评分间隔为 15–20 秒。提交后重新读取任务进度，服务端确认完成才报告成功；临时故障或进度未确认时由调度器稍后复查，已完成作品不会重复评分。
 - 离线回归：`php tests/NeteaseCreatorTasksTest.php`。只读在线检查：`php tests/NeteaseCreatorLiveSmoke.php`，可通过进程环境变量 `NETEASE_MUSIC_U`、`NETEASE_CSRF` 提供会话。该检查仅读取任务；未提供账号时只能验证接口可达，实际执行和入账仍需有音乐人/合伙人资格的账号验证。
 
+## AnyRouter 签到
+
+- 在「VIP 功能 → AnyRouter → 添加账号」填写备注名和访问令牌（`access_token`，通常以 `nap_` 开头），选择「平台代理」或「自有代理」。系统不保存账号密码或 Cookie；令牌和自有代理保存后不回显，更新时留空保留原值。
+- 保存账号只读取 `/api/user/self` 验证令牌与资料，不会提交签到。每日任务设置时间并启用后自动运行；首次设置从次日计划开始，当天需要运行可「申请补挂」。
+- 每日任务先读取账号资料和当月签到状态，再最多提交一次 `POST /api/user/checkin`。日志区分签到完成、今日已签到、令牌失效和网络故障；网络故障默认 5 分钟后重试，沿用 `SCHEDULER_MAX_RETRIES` 上限，耗尽后停用任务。HTTP 200 或网页中的 success 字样均不代表签到成功。
+- 签到响应包含 `quota_awarded` 时，日志显示实际获得额度；没有明确奖励字段时只报告签到完成，不用余额差额推算奖励。余额和请求次数来自最近一次签到或保存验证，读取失败显示暂不可用。
+- 平台代理默认使用项目内置的免费 HTTP / SOCKS5 代理列表（[monosans/proxy-list](https://github.com/monosans/proxy-list)，含镜像），匿名探测 `https://anyrouter.top/api/status` 通过后才使用。候选、已验证节点和游标保存在站点私有缓存，同一代理出口贯穿 WAF、资料读取和签到 POST。
+- 站长可在「系统设置 → 功能插件设置 → AnyRouter 平台代理」编辑内置列表地址、切换为订阅链接或常规 HTTP / SOCKS5 代理；订阅和认证不会向普通用户显示。公共代理有时效性，不保证每轮可用；选择自有代理时失败不会回退到公开池。
+- 离线验证：`php tests/AnyRouterClientTest.php`、`php tests/AnyRouterProxyPoolTest.php`、`php tests/AnyRouterProxySettingsTest.php`、`php tests/AnyRouterHttpTest.php`、`php tests/AnyRouterWorkflowTest.php`。
+
 ## AgentRouter 签到
 
 - 在「VIP 功能 → AgentRouter → 添加账号」填写备注名、登录用户名（或邮箱）和密码，选择「平台代理」或「自有代理」。备注名用于区分账号，优先显示在列表和基本信息中；留空时使用站点名称或用户名。密码和自有代理保存后不回显，更新时留空保留原值。[AG 注册入口](https://agentrouter.org/register?aff=7Oga)。

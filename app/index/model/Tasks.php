@@ -11,6 +11,22 @@ class Tasks extends Model
 {
     private const BUILTIN_TASKS = [
 
+        'anyrouter' => [
+            [
+                'type' => 'anyrouter',
+                'name' => '每日签到',
+                'describe' => '使用访问令牌完成 AnyRouter 每日签到',
+                'icon' => 'fa fa-calendar-check-o',
+                'execute_name' => 'sign_in',
+                'execute_url' => null,
+                'execute_rate' => '86400',
+                'more' => 0,
+                'state' => 1,
+                'vip' => 1,
+                'time' => '2026-12-03 00:00:00',
+                'order' => 1,
+            ],
+        ],
         'agentrouter' => [
             [
                 'type' => 'agentrouter',
@@ -118,7 +134,7 @@ class Tasks extends Model
             self::ensureBuiltinTasks($platform);
         }
         $query = (new static())
-            ->whereNotIn('type', ['anyrouter', 'douyin', 'iqiyi', 'tieba', 'mihoyo', 'sport', 'heybox'])
+            ->whereNotIn('type', ['douyin', 'iqiyi', 'tieba', 'mihoyo', 'sport', 'heybox'])
             ->where(static function (Query $query): void {
                 $query->where('type', '<>', 'bilibili')
                     ->whereOr(static function (Query $bilibili): void {

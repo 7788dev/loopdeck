@@ -13,7 +13,7 @@ for (const page of ['admin/system/data/kms.html']) {
 }
 require('./AccountPageLifecycleTest.js').rendered(pages);
 for (const [file, html] of Object.entries(pages)) {
-    const needsTables = /(?:console\/(?:netease|bilibili|agentrouter)\/info|admin\/system\/(?:data\/(?:accounts|kms|notices|users)|task\/list))\.html$/.test(file);
+    const needsTables = /(?:console\/(?:netease|bilibili|agentrouter|anyrouter)\/info|admin\/system\/(?:data\/(?:accounts|kms|notices|users)|task\/list))\.html$/.test(file);
     const needsPicker = /(?:console\/(?:netease|bilibili)\/info|admin\/system\/data\/users)\.html$/.test(file);
     if (/^(?:index\/console\/|admin\/system\/|populated\/console\/|permanent\/console\/)/.test(file)) {
         assert.equal(html.includes('/plugins/datatables/jquery.dataTables.min.js'), needsTables,

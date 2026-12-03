@@ -16,6 +16,7 @@ use app\service\EpicJobRunner;
 use app\service\BilibiliTaskExecutor;
 
 use app\service\AgentRouterTaskExecutor;
+use app\service\AnyRouterTaskExecutor;
 use app\service\NeteaseSchedule;
 use app\service\SchemaMaintenance;
 use app\service\SchedulerRetry;
@@ -127,6 +128,7 @@ class Task extends Common
             'bilibili' => BilibiliTaskExecutor::executableTasks(),
 
             'agentrouter' => ['sign_in'],
+            'anyrouter' => ['sign_in'],
             'epic' => ['weeklyGameNotify'],
         ];
         $now = time();
@@ -376,6 +378,7 @@ class Task extends Common
                     'bilibili' => $this->executeBilibili($taskName, $accountData, $jobConfig),
 
                     'agentrouter' => $this->agentRouterExecutor()->execute($taskName, $accountData, $jobConfig),
+                    'anyrouter' => $this->anyRouterExecutor()->execute($taskName, $accountData, $jobConfig),
                 };
             } catch (Throwable $exception) {
                 // When the retry budget is exhausted, retryJob has already
@@ -428,7 +431,13 @@ class Task extends Common
             if ($type === 'agentrouter') {
                 $updates = AgentRouterTaskExecutor::jobUpdates($result, $userId, (string)$account['timing']);
                 if (is_array($result['profile'] ?? null)) {
-                    $this->storeAgentRouterProfile($type, $uid, $userId, $result['profile']);
+                    $this->storeAccountProfile($type, $uid, $userId, $result['profile']);
+                }
+            }
+            if ($type === 'anyrouter') {
+                $updates = AnyRouterTaskExecutor::jobUpdates($result, $userId, (string)$account['timing']);
+                if (is_array($result['profile'] ?? null)) {
+                    $this->storeAccountProfile($type, $uid, $userId, $result['profile']);
                 }
             }
             Jobs::updateClaimedJob($jobId, $updates);
@@ -454,6 +463,7 @@ class Task extends Common
             || ($type === 'bilibili' && BilibiliTaskExecutor::supports($task))
 
             || ($type === 'agentrouter' && $task === 'sign_in')
+            || ($type === 'anyrouter' && $task === 'sign_in')
             || ($type === 'epic' && $task === 'weeklyGameNotify');
     }
 
@@ -513,12 +523,17 @@ class Task extends Common
         return new AgentRouterTaskExecutor();
     }
 
+    protected function anyRouterExecutor(): AnyRouterTaskExecutor
+    {
+        return new AnyRouterTaskExecutor();
+    }
+
     /**
-     * Persist the balance captured by a successful login so the read-only
-     * account page can show it without logging in again (login is the check-in).
+     * Persist the balance captured by a successful bind or run so the
+     * read-only account page can show it without contacting upstream.
      * Re-read the freshest payload and merge only the profile, never credentials.
      */
-    private function storeAgentRouterProfile(string $type, int $uid, string $userId, array $profile): void
+    private function storeAccountProfile(string $type, int $uid, string $userId, array $profile): void
     {
         try {
             $account = Accounts::where('type', $type)->where('uid', $uid)->where('user_id', $userId)->find();
@@ -785,6 +800,7 @@ class Task extends Common
                 'bilibili' => '哔哩哔哩',
 
                 'agentrouter' => 'AgentRouter',
+                'anyrouter' => 'AnyRouter',
                 default => $type,
             };
             $this->notifications()->sendAccountInvalid($user, $provider, $userId);

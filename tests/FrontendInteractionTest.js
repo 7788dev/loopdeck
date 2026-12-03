@@ -9,12 +9,12 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 require('./QrUploadAndVerificationTest.js');
 require('./AgentRouterProxyInteractionTest.js');
+require('./AnyRouterProxyInteractionTest.js');
 
 require('./EpicPageInteractionTest.js');
 
 // Exercise the AgentRouter account script: proxy switch, secret-field submission and PJAX rebinding.
-for (const platform of ['agentrouter']) {
-    const namespace = 'ldAgentrouter';
+for (const [platform, namespace] of [['agentrouter', 'ldAgentrouter'], ['anyrouter', 'ldAnyrouter']]) {
     const events = new Map();
     const state = {mode: 'platform', input: {saved: '0'}, custom: {}, help: {}, requests: [], label: '验证并添加', reloads: 0};
     const input = {prop(k, v) {state.input[k] = v; return this;}, attr(k) {return k === 'data-proxy-saved' ? state.input.saved : undefined;}};

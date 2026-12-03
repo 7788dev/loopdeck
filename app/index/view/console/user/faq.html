@@ -24,6 +24,7 @@
                                         <li><strong>哔哩哔哩：</strong>每日观看、投币、等级经验和大会员积分等任务。</li>
 
                                         <li><strong>AgentRouter：</strong>绑定用户名和密码，每天重新登录签到、查询余额并退出。</li>
+                                        <li><strong>AnyRouter：</strong>绑定访问令牌，每天通过内置免费代理池或自有代理签到。</li>
                                         <li><strong>Epic 商城：</strong>查看每周免费游戏，按个人设置接收提醒。</li>
                                         <li><strong>收款码合一：</strong>合并支付宝、微信和 QQ 收款码。</li>
                                     </ul>
@@ -43,6 +44,7 @@
                                         <li><strong>哔哩哔哩：</strong>支持 APP 扫码和手机号短信登录。扫码后需在手机上确认，再点击验证；短信登录需按提示完成验证并输入短信验证码。</li>
 
                                         <li><strong>AgentRouter：</strong>填写用户名、密码和备注，选择「平台代理 / 自有代理」，点击「验证并添加」。验证会登录并退出一次，可能完成当天签到。</li>
+                                        <li><strong>AnyRouter：</strong>填写访问令牌和备注，选择「平台代理 / 自有代理」，点击「验证并添加」。验证只读取账号资料，不会提交签到。</li>
                                     </ul>
                                     <p>绑定完成后进入「管理账号」，设置挂机时间，并开启需要执行的任务。二维码过期时请重新获取。</p>
                                 </div>
@@ -54,7 +56,7 @@
                             </div>
                             <div id="faq1_q3" class="panel-collapse collapse" role="tabpanel" aria-labelledby="faq1_h3" data-parent="#faq1">
                                 <div class="panel-body">
-                                    <p>账号显示登录失效时，网易云和哔哩哔哩可在添加账号页重新登录同一个平台账号；AgentRouter 请核对用户名，并更新已变更的密码。更新后检查任务开关与挂机时间。</p>
+                                    <p>账号显示登录失效时，网易云和哔哩哔哩可在添加账号页重新登录同一个平台账号；AgentRouter 请核对用户名，并更新已变更的密码。AnyRouter 请重新创建或更新访问令牌。更新后检查任务开关与挂机时间。</p>
                                     <p>更新自己已绑定的账号不会重复占用名额。同一个平台账号不能同时绑定到本站的不同用户；提示已存在时，请联系管理员核实归属。</p>
                                     <p>删除不再使用的账号可释放名额，同时会移除对应任务和运行日志，请确认后再操作。</p>
                                 </div>
@@ -167,6 +169,23 @@
                             </div>
                         </div>
                         <div class="panel panel-default">
+                            <div class="panel-heading" role="tab" id="faq2_h12">
+                                <a class="font-bold collapsed" role="button" data-toggle="collapse" href="#faq2_q12" aria-expanded="false" aria-controls="faq2_q12">AnyRouter 怎样使用访问令牌和免费代理池签到？</a>
+                            </div>
+                            <div id="faq2_q12" class="panel-collapse collapse" role="tabpanel" aria-labelledby="faq2_h12" data-parent="#faq2">
+                                <div class="panel-body">
+                                    <ol>
+                                        <li>登录 AnyRouter，在账号设置中创建个人访问令牌（<code>access_token</code>，通常以 <code>nap_</code> 开头），填入「VIP 功能 → AnyRouter → 添加账号」。系统不保存账号密码或 Cookie。</li>
+                                        <li>选择「平台代理」使用站长配置的来源，默认是项目内置的免费 HTTP / SOCKS5 代理池；也可由站长改为可编辑列表、订阅链接或常规代理。选择「自有代理」时填写自己的公网 HTTP / SOCKS5 地址。</li>
+                                        <li>进入账号详情设置每日签到时间并开启「每日签到」。首次设置从次日计划开始；当天需要运行可使用「申请补挂」。</li>
+                                    </ol>
+                                    <p>保存验证只读取 <code>/api/user/self</code> 账号资料，不会提交签到。每日任务会先查询当月签到状态，再最多提交一次 <code>POST /api/user/checkin</code>；日志区分签到完成、今日已签到、令牌失效和网络故障。</p>
+                                    <p>平台代理会先匿名探测 <code>/api/status</code>，只使用通过验证的节点；候选、已验证节点和游标保存在站点私有缓存。免费公共代理有时效性，某轮找不到可用节点时请稍后重试或使用自有代理。订阅、代理认证不会向普通用户显示。</p>
+                                    <p>签到返回 <code>quota_awarded</code> 时，日志显示本次实际获得额度；未返回奖励金额时只报告签到完成，不用余额差额推算奖励。余额来自最近一次签到或保存验证，读取失败显示暂不可用。</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel panel-default">
                             <div class="panel-heading" role="tab" id="faq2_h9">
                                 <a class="font-bold collapsed" role="button" data-toggle="collapse" href="#faq2_q9" aria-expanded="false" aria-controls="faq2_q9">Epic 免费游戏如何查看和接收提醒？</a>
                             </div>
@@ -210,7 +229,7 @@
                                         <li>显示「重试中」或正在核验时，等待自动处理；账号失效时先更新登录，任务已暂停时先处理日志中的原因，再重新开启。</li>
                                         <li>需要重新排队时点击「申请补挂」。补挂受冷却时间限制，正在执行的任务不会重复启动，也不会延长听歌核验期限。</li>
                                     </ol>
-                                    <p>AgentRouter 已接入统一调度，按北京时间每天执行，并可能有短暂的随机延迟；无需一直打开网页。AG 首次计划当天生效，设定时间已过则立即排队。普通用户无需设置监控地址，站长可在「任务监控列表」确认统一调度入口与部署调度器。</p>
+                                    <p>AgentRouter 与 AnyRouter 已接入统一调度，按北京时间每天执行，并可能有短暂的随机延迟；无需一直打开网页。AG 首次计划当天生效，设定时间已过则立即排队；ANY 首次设置从次日计划开始，当天可申请补挂。普通用户无需设置监控地址，站长可在「任务监控列表」确认统一调度入口与部署调度器。</p>
                                     <p>仍未解决时，请向管理员提供平台、任务名称、发生时间和日志中的错误说明。反馈截图请遮住 Cookie、密码及推送凭据。</p>
                                     <p><a target="_blank" rel="noopener noreferrer" href="https://wpa.qq.com/msgrd?v=3&amp;uin={:html_escape(config('web.user_qq'))}&amp;site=qq&amp;menu=yes">联系管理员</a></p>
                                 </div>

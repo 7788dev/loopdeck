@@ -5,15 +5,15 @@
     <div class="ibox float-e-margins">
         <div class="ibox-title"><h5>{$webTitle}</h5></div>
         <div class="ibox-content">
-            <p>统一调度覆盖网易云音乐、哔哩哔哩、AgentRouter 的账号任务，以及 Epic 周免提醒。AgentRouter 每天定时执行签到，按账号设置的北京时间运行。</p>
-            <p class="help-block">Docker 调度器默认每分钟自动扫描到期任务，通常无需额外监控。AG 账号须设置挂机时间、开启任务并保持本站会员有效。AG 首次计划当天生效，设定时间已过则立即排队；执行后按次日计划运行。网络故障按任务规则自动重试，达到上限后暂停。</p>
+            <p>统一调度覆盖网易云音乐、哔哩哔哩、AgentRouter、AnyRouter 的账号任务，以及 Epic 周免提醒。AgentRouter 与 AnyRouter 每天定时执行签到，按账号设置的北京时间运行。</p>
+            <p class="help-block">Docker 调度器默认每分钟自动扫描到期任务，通常无需额外监控。AG / ANY 账号须设置挂机时间、开启任务并保持本站会员有效。AG 首次计划当天生效，ANY 首次设置从次日开始；网络故障按任务规则自动重试，达到上限后暂停。</p>
             <p class="text-muted">如需外部监控，请使用下列地址，并附加 <code>X-Cron-Key</code> 请求头填写运行密钥。复制的地址不包含密钥。</p>
             <div class="table-responsive">
                 <table class="table table-striped">
                     <thead><tr><th>名称</th><th>地址</th><th>建议频率</th><th>操作</th></tr></thead>
                     <tbody>
                     <tr>
-                        <td>统一任务调度（含 AG 签到）</td>
+                        <td>统一任务调度（含 AG / ANY 签到）</td>
                         <td>{:get_Domain()}cron/task</td>
                         <td><span class="label label-warning">每分钟</span></td>
                         <td><button type="button" class="btn btn-sm btn-default copy" aria-label="复制统一任务调度地址" data-clipboard-text="{:get_Domain()}cron/task"><i class="fa fa-copy"></i></button></td>
@@ -33,7 +33,7 @@
     <div class="ibox float-e-margins">
         <div class="ibox-title"><h5>原有分平台监控入口</h5></div>
         <div class="ibox-content">
-            <p class="text-muted">保留给已有的分平台监控使用。使用上方统一调度时无需重复配置这些地址；AgentRouter 由统一调度处理。</p>
+            <p class="text-muted">保留给已有的分平台监控使用。使用上方统一调度时无需重复配置这些地址；AgentRouter、AnyRouter 由统一调度处理。</p>
             <div class="table-responsive">
                 <table class="table">
                     <thead><tr><th>名称</th><th>地址</th><th>建议频率</th><th>操作</th></tr></thead>

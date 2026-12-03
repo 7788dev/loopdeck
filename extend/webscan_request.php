@@ -50,8 +50,8 @@ function webscan_auth_target(): array
     $action = strtolower(strip_tags($parts[1] ?? ''));
     $argument = $parts[2] ?? '';
     $namedOperation = $controller === 'ajax' && ($administrator ? $action === 'set'
-        : in_array($action, ['user', 'agentrouter'], true));
-    if ($namedOperation || ($controller === 'agentrouter' && $action === 'handle')) {
+        : in_array($action, ['user', 'agentrouter', 'anyrouter'], true));
+    if ($namedOperation || (in_array($controller, ['agentrouter', 'anyrouter'], true) && $action === 'handle')) {
         // Named AJAX routes bind [:act]; direct controller URLs bind act/save.
         // Extra path parameters override both, then Dispatch merges over GET.
         $parameters = $namedOperation && $argument !== '' ? ['act' => $argument] : [];
@@ -66,7 +66,7 @@ function webscan_auth_target(): array
 /** Credentials are opaque data only on their audited authentication targets. */
 function webscan_opaque_post_field(string $key): bool
 {
-    if (!in_array($key, ['username', 'password', 'repass', 'outpass', 'proxy_url', 'source'], true)) {
+    if (!in_array($key, ['username', 'password', 'repass', 'outpass', 'proxy_url', 'access_token', 'source'], true)) {
         return false;
     }
     $target = webscan_auth_target();
@@ -76,14 +76,19 @@ function webscan_opaque_post_field(string $key): bool
     [$controller, $action, $argument] = $target;
     if ($key === 'source') {
         return $controller === 'admin:ajax' && $action === 'set'
-            && $argument === 'agentrouterProxy';
+            && in_array($argument, ['agentrouterProxy', 'anyrouterProxy'], true);
     }
     if ($controller === 'loginajax') {
         return in_array($action, $key === 'username' ? ['login', 'reg'] : ['login', 'reg', 'reset'], true);
     }
     if (in_array($key, ['username', 'password', 'proxy_url'], true) && $argument === 'save'
-        && (($controller === 'ajax' && $action === 'agentrouter')
-            || ($controller === 'agentrouter' && $action === 'handle'))) {
+        && (($controller === 'ajax' && in_array($action, ['agentrouter', 'anyrouter'], true))
+            || (in_array($controller, ['agentrouter', 'anyrouter'], true) && $action === 'handle'))) {
+        return true;
+    }
+    if ($key === 'access_token' && $argument === 'save'
+        && (($controller === 'ajax' && $action === 'anyrouter')
+            || ($controller === 'anyrouter' && $action === 'handle'))) {
         return true;
     }
     return in_array($key, ['password', 'repass', 'outpass'], true) && $controller === 'ajax' && $action === 'user'

@@ -93,7 +93,8 @@ class LoadConfigs
     private static function privateSetting(string $key): bool
     {
         $key = strtolower($key);
-        return str_starts_with($key, \app\service\AgentRouterProxySettings::PREFIX);
+        return str_starts_with($key, \app\service\AnyRouterProxySettings::PREFIX)
+            || str_starts_with($key, \app\service\AgentRouterProxySettings::PREFIX);
     }
 
     /**

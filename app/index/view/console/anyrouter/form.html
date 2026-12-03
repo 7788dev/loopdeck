@@ -1,0 +1,25 @@
+<form data-anyrouter-form="save" autocomplete="off">
+    <input type="hidden" name="user_id" value="{$anyrouter_form.user_id|default=''}">
+    <div class="form-group">
+        <label for="anyrouter-name">备注名</label>
+        <input id="anyrouter-name" name="nickname" class="form-control" maxlength="80" value="{$anyrouter_form.nickname|default=''}" placeholder="例如：日常使用、备用账号">
+        <p class="help-block">用于区分账号，留空时使用站点名称或用户名。</p>
+    </div>
+    <div class="form-group">
+        <label for="anyrouter-token">访问令牌</label>
+        <input id="anyrouter-token" type="password" name="access_token" class="form-control" maxlength="4096" autocomplete="new-password" {if condition="empty($anyrouter_form.user_id)"}required{/if} placeholder="{if condition='!empty($anyrouter_form.token_configured)'}留空保留已保存的访问令牌{else /}nap_ 开头的个人访问令牌{/if}">
+        <p class="help-block">令牌仅用于通过 Bearer 认证读取账号信息和签到，不会回显。系统不保存账号密码或 Cookie。</p>
+    </div>
+    <fieldset class="form-group" data-anyrouter-proxy>
+        <legend style="font-size: 14px; border: 0; margin-bottom: 8px; font-weight: 600;">代理设置</legend>
+        <label class="radio-inline"><input type="radio" name="proxy_mode" value="platform" {if condition="empty($anyrouter_form.proxy_mode) || $anyrouter_form.proxy_mode eq 'platform'"}checked{/if}> 平台代理</label>
+        <label class="radio-inline"><input type="radio" name="proxy_mode" value="custom" {if condition="isset($anyrouter_form.proxy_mode) && $anyrouter_form.proxy_mode eq 'custom'"}checked{/if}> 自有代理</label>
+        <div data-anyrouter-custom {if condition="empty($anyrouter_form.proxy_mode) || $anyrouter_form.proxy_mode neq 'custom'"}hidden{/if} style="margin-top: 12px;">
+            <label for="anyrouter-proxy-url" class="sr-only">你的代理地址</label>
+            <input id="anyrouter-proxy-url" name="proxy_url" type="password" class="form-control" maxlength="2048" autocomplete="new-password" data-proxy-saved="{if condition='!empty($anyrouter_form.proxy_configured)'}1{else /}0{/if}" placeholder="{if condition='!empty($anyrouter_form.proxy_configured)'}留空保留已保存的代理{else /}http://主机:端口 或 socks5://主机:端口{/if}">
+            <p class="help-block">支持服务器可访问的 HTTP 和 SOCKS5 代理。需要认证时填写 <code>http://用户名:密码@主机:端口</code>，保存后不会回显。</p>
+        </div>
+        <p class="help-block" data-anyrouter-platform-help>使用站长配置的平台代理，默认从内置免费代理池筛选，优先复用已验证节点。</p>
+    </fieldset>
+    <button class="btn btn-primary" type="submit" data-busy-text="正在验证并保存…">{if condition="empty($anyrouter_form.user_id)"}验证并添加{else /}验证并保存{/if}</button>
+</form>

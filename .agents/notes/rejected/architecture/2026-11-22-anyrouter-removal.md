@@ -1,6 +1,8 @@
 # Agent Note: 移除 AnyRouter 平台
 
-Status: rejected（2026-11-22，用户要求删除平台功能）
+Status: rejected（2026-11-22，用户要求删除平台功能；2026-12-03 用户要求重新引入，见下方取代说明）
+
+> 本决策已被 [AnyRouter 访问令牌签到与内置免费代理池](../../implemented/architecture/2026-12-03-anyrouter-token-checkin.md)取代；以下内容仅保留删除当时的背景与历史。
 
 ## Problem
 

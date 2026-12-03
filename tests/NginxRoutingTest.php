@@ -74,10 +74,12 @@ try {
         throw new RuntimeException('Nginx fixture did not start: ' . file_get_contents($temporary . '/process.log'));
     }
 
-    $paths = ['/cron/task?workers=2&worker=1', '/index.php?s=%2Findex%2Fconsole%2Fagentrouter%2Flist'];
+    $paths = ['/cron/task?workers=2&worker=1', '/index.php?s=%2Findex%2Fconsole%2Fagentrouter%2Flist',
+        '/index.php?s=%2Findex%2Fconsole%2Fanyrouter%2Flist'];
     foreach (['fixture-user', 'fixture+daily@example.invalid', 'fixture#name', 'fixture%23name',
         'fixture%2Bname', 'fixture name', '测试账号'] as $username) {
         $paths[] = '/index/console/agentrouter/info/' . rawurlencode($username) . '?tab=logs';
+        $paths[] = '/index/console/anyrouter/info/' . rawurlencode($username) . '?tab=logs';
     }
     foreach ($paths as $path) {
         $curl = curl_init('http://' . $address . $path);

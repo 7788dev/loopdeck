@@ -32,6 +32,8 @@ $app->config->set(['reg_close' => 0, 'reg_iplimit' => 1, 'reg_free_vip' => 0, 'r
 $honeypotTest = getenv('LOOPDECK_HONEYPOT_HTTP_TEST') === '1';
 $agentRouterTest = getenv('LOOPDECK_AGENTROUTER_HTTP_TEST') === '1';
 $agentRouterAdminTest = getenv('LOOPDECK_AGENTROUTER_ADMIN_HTTP_TEST') === '1';
+$anyRouterTest = getenv('LOOPDECK_ANYROUTER_HTTP_TEST') === '1';
+$anyRouterAdminTest = getenv('LOOPDECK_ANYROUTER_ADMIN_HTTP_TEST') === '1';
 
 if ($agentRouterTest) {
     define('PJAX', !empty($_SERVER['HTTP_X_PJAX']));
@@ -84,6 +86,54 @@ if ($agentRouterTest) {
         };
     });
 }
+if ($anyRouterTest) {
+    define('PJAX', !empty($_SERVER['HTTP_X_PJAX']));
+    $app->config->set(require dirname(__DIR__, 2) . '/config/view.php', 'view');
+    $app->config->set(['webname' => 'LoopDeck', 'title' => '隔离测试'], 'web');
+    think\facade\View::assign('webTitle', 'AnyRouter');
+    fixtureTable('accounts', 'id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER, zid INTEGER DEFAULT 1, type TEXT,
+        user_id TEXT, state INTEGER DEFAULT 1, timing TEXT, cooling INTEGER DEFAULT 0, addtime TEXT, data TEXT');
+    fixtureTable('tasks', 'id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, execute_name TEXT, name TEXT, describe TEXT,
+        icon TEXT, execute_rate INTEGER, execute_url TEXT, more INTEGER, state INTEGER, vip INTEGER, time TEXT, "order" INTEGER');
+    fixtureTable('jobs', 'id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER, zid INTEGER DEFAULT 1, type TEXT,
+        user_id TEXT, do TEXT, state INTEGER, nextExecute INTEGER, lastExecute TEXT, data TEXT');
+    fixtureTable('task_logs', 'id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, user_id TEXT, do TEXT, response TEXT, addtime TEXT');
+    Db::name('users')->where('uid', 1)->update(['vip_start' => '2026-01-01', 'vip_end' => '2099-01-01']);
+    think\facade\Session::set('user', Db::name('users')->find(1));
+    app\index\model\Accounts::add('anyrouter', '42', ['access_token' => 'nap_fixture_http_token_123456',
+        'nickname' => 'HTTP 测试账号', 'profile' => ['username' => 'fixture-user', 'quota' => 62500000.0,
+            'used_quota' => 1750000.0, 'quota_per_unit' => 500000.0, 'display_in_currency' => true,
+            'request_count' => 321, 'group' => 'default']]);
+    $app->bind(app\index\controller\Anyrouter::class, static function () {
+        return new class extends app\index\controller\Anyrouter {
+            protected function executor(): app\service\AnyRouterTaskExecutor
+            {
+                return new app\service\AnyRouterTaskExecutor(static function (): anyrouter\Client {
+                    $token = 'nap_fixture_http_token_123456';
+                    $stack = GuzzleHttp\HandlerStack::create(static function ($request) use ($token) {
+                        $path = $request->getUri()->getPath();
+                        $headers = ['Content-Type' => 'application/json'];
+                        if ($path === '/api/status') {
+                            $body = ['success' => true, 'data' => ['system_name' => 'AnyRouter',
+                                'quota_per_unit' => 500000, 'display_in_currency' => true]];
+                        } elseif ($path === '/api/user/self'
+                            && $request->getHeaderLine('Authorization') === 'Bearer ' . $token) {
+                            $body = ['success' => true, 'data' => ['id' => 42, 'username' => 'fixture-user',
+                                'quota' => 62500000, 'used_quota' => 1750000, 'request_count' => 321, 'group' => 'default']];
+                        } else {
+                            return new GuzzleHttp\Promise\FulfilledPromise(new GuzzleHttp\Psr7\Response(401));
+                        }
+                        return new GuzzleHttp\Promise\FulfilledPromise(
+                            new GuzzleHttp\Psr7\Response(200, $headers, json_encode($body)));
+                    });
+                    $client = new anyrouter\Client(new GuzzleHttp\Client(['handler' => $stack]), 'http://8.8.8.8:8080');
+                    $client->probeAsync(microtime(true) + 5)->wait();
+                    return $client;
+                });
+            }
+        };
+    });
+}
 if ($honeypotTest) {
     define('PJAX', !empty($_SERVER['HTTP_X_PJAX']));
     $app->config->set(require dirname(__DIR__, 2) . '/config/view.php', 'view');
@@ -95,13 +145,19 @@ if ($honeypotTest) {
         Db::name('users')->where('uid', 1)->update(['power' => $role === 'admin' ? 6 : 0, 'nickname' => '测试用户']);
     }
 }
-if ($agentRouterAdminTest) {
+if ($agentRouterAdminTest || $anyRouterAdminTest) {
     if (!defined('PJAX')) define('PJAX', !empty($_SERVER['HTTP_X_PJAX']));
     $app->config->set(require dirname(__DIR__, 2) . '/config/view.php', 'view');
     $app->config->set(['webname' => 'LoopDeck', 'title' => '隔离测试'], 'web');
     fixtureTable('configs', 'k TEXT PRIMARY KEY, v TEXT');
-    (new app\service\AgentRouterProxySettings())->save(['kind' => 'proxy',
-        'source' => 'http://fixture-user:fixture-platform-secret@127.0.0.1:8080']);
+    if ($agentRouterAdminTest) {
+        (new app\service\AgentRouterProxySettings())->save(['kind' => 'proxy',
+            'source' => 'http://fixture-user:fixture-platform-secret@127.0.0.1:8080']);
+    }
+    if ($anyRouterAdminTest) {
+        (new app\service\AnyRouterProxySettings())->save(['kind' => 'proxy',
+            'source' => 'http://fixture-user:fixture-any-platform-secret@127.0.0.1:8081']);
+    }
 
     $role = $_SERVER['HTTP_X_LOOPDECK_TEST_ROLE'] ?? 'user';
     if ($role === 'guest') {
@@ -142,15 +198,18 @@ $multiApp = new class($app) extends think\app\MultiApp {
     {
     }
 };
-$app->middleware->add(static function ($request, $next) use ($app, $probe, $honeypotTest, $agentRouterTest, $agentRouterAdminTest) {
+$app->middleware->add(static function ($request, $next) use ($app, $probe, $honeypotTest, $agentRouterTest, $agentRouterAdminTest, $anyRouterTest, $anyRouterAdminTest) {
     $target = $request->controller() . '/' . strtolower($request->action());
     if ($agentRouterTest && in_array($target, ['Console/agentrouter', 'Agentrouter/handle', 'Ajax/agentrouter'], true)) {
+        return (new app\middleware\SiteTemplate())->handle($request, $next);
+    }
+    if ($anyRouterTest && in_array($target, ['Console/anyrouter', 'Anyrouter/handle', 'Ajax/anyrouter'], true)) {
         return (new app\middleware\SiteTemplate())->handle($request, $next);
     }
     if ($honeypotTest && $target === 'System/honeypot') {
         return (new app\middleware\SiteTemplate())->handle($request, $next);
     }
-    if ($agentRouterAdminTest && $app->http->getName() === 'admin'
+    if (($agentRouterAdminTest || $anyRouterAdminTest) && $app->http->getName() === 'admin'
         && in_array($target, ['System/set', 'Ajax/set'], true)) {
         return (new app\middleware\SiteTemplate())->handle($request, $next);
     }
@@ -165,11 +224,11 @@ $app->middleware->add(static function ($request, $next) use ($app, $probe, $hone
     }
     return $next($request);
 }, 'route');
-$response = $multiApp->handle($request, static function ($request) use ($app, $probe, $honeypotTest, $agentRouterAdminTest) {
+$response = $multiApp->handle($request, static function ($request) use ($app, $probe, $honeypotTest, $agentRouterAdminTest, $anyRouterAdminTest) {
     if ($honeypotTest && $app->http->getName() === 'cron') {
         return (new app\middleware\CheckCronAccess())->handle($request, $probe);
     }
-    if (($honeypotTest || $agentRouterAdminTest) && $app->http->getName() === 'admin') {
+    if (($honeypotTest || $agentRouterAdminTest || $anyRouterAdminTest) && $app->http->getName() === 'admin') {
         return $app->route->dispatch($request, static function () use ($app): void {
             require $app->getAppPath() . 'route/app.php';
         });
